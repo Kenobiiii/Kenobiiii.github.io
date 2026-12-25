@@ -1,8 +1,10 @@
 // Dibuja el grafo solo con CPU: Canvas 2D, perspectiva calculada a mano y sin WebGL.
 // Solo se repinta cuando algo cambia; con la pestaña oculta el navegador pausa el bucle.
 
+import { backdrop, paintNode, theme } from './theme.js';
+
 const FOCAL = 2.6; // distancia de la cámara, en radios de la escena
-const FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FONT = `"${theme.font}", ui-sans-serif, system-ui, sans-serif`;
 const TAU = Math.PI * 2;
 
 export class Graph {
@@ -25,14 +27,12 @@ export class Graph {
     this.hover = null;
     this.frames = 0;
     this.last = 0;
-    this.dust = Array.from({ length: 130 }, (_, i) => {
-      const y = 1 - (2 * (i + 0.5)) / 130;
-      const r = Math.sqrt(1 - y * y);
-      const a = i * 2.399963;
-      const k = 1.1 + ((i * 37) % 60) / 50;
-      return { x: Math.cos(a) * r * k, y: y * k, z: Math.sin(a) * r * k, s: 1 + ((i * 7) % 3) };
-    });
     this.#listen();
+    // La letra propia llega después: se vuelve a medir y pintar.
+    document.fonts.load(`600 12px ${FONT}`).then(() => {
+      for (const n of this.nodes.values()) n.lkey = '';
+      this.touch();
+    });
     this.resize();
   }
 
@@ -199,23 +199,14 @@ export class Graph {
     const project = this.#projector();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#05090d';
-    ctx.fillRect(0, 0, w, h);
-
-    const R = Math.min(this.box.w, this.box.h) * 0.62;
-    ctx.fillStyle = '#5c7f8c';
-    for (const p of this.dust) {
-      const q = project(p.x * R * 1.6, p.y * R, p.z * R);
-      ctx.globalAlpha = Math.min(0.22, 0.12 * q.s);
-      ctx.fillRect(q.sx, q.sy, p.s, p.s);
-    }
+    ctx.drawImage(backdrop(w, h, this.dpr), 0, 0, w, h);
 
     if (this.zone) {
       const { zoom } = this.cam;
       const o = project(0, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(45, 212, 200, 0.045)';
-      ctx.strokeStyle = 'rgba(45, 212, 200, 0.32)';
+      ctx.fillStyle = `rgba(${theme.accentRgb}, 0.06)`;
+      ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.5)`;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 5]);
       ctx.beginPath();
@@ -227,7 +218,7 @@ export class Graph {
         ctx.font = `500 12px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#93a7ad';
+        ctx.fillStyle = theme.soft;
         ctx.fillText(this.zone.label, o.sx, o.sy);
       }
     }
@@ -248,14 +239,15 @@ export class Graph {
       const b = this.nodes.get(l.b);
       const on = l.a === active || l.b === active;
       let alpha = Math.min(a.a, b.a) * (l.kind === 'me' ? 0.22 : this.zone !== null || a.hub || b.hub ? 0.6 : 0.42) * Math.min(1.3, ((a.s + b.s) / 2) ** 2);
+      alpha *= 0.8;
       if (active) alpha = on ? Math.max(alpha, 0.85 * Math.min(a.a, b.a)) : alpha * 0.45;
-      const level = Math.round(alpha * 20);
+      const level = Math.min(20, Math.round(alpha * 20));
       if (level < 1) continue;
       const key = level + (l.dashed ? 100 : 0);
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(a, b);
     }
-    ctx.strokeStyle = '#2dd4c8';
+    ctx.strokeStyle = theme.line;
     ctx.lineWidth = 1;
     for (const [key, list] of buckets) {
       ctx.globalAlpha = (key % 100) / 20;
@@ -271,21 +263,13 @@ export class Graph {
 
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
     for (const n of order) {
-      const r = (n.pr = (n.hub ? 7 : n.r) * n.s * Math.sqrt(this.cam.zoom));
+      const r = (n.pr = (n.hub ? 7 : n.r) * 1.08 * n.s * Math.sqrt(this.cam.zoom));
       const dim = active && n.id !== active && !near.has(n.id) ? 0.5 : 1;
       ctx.globalAlpha = Math.min(1, n.a * dim * Math.min(1, 0.45 + 0.55 * n.s));
-      ctx.fillStyle = n.color;
-      ctx.strokeStyle = n.color;
-      ctx.beginPath();
-      if (n.kind === 'tech') ctx.rect(n.sx - r, n.sy - r, r * 2, r * 2);
-      else ctx.arc(n.sx, n.sy, r, 0, TAU);
-      if (n.hollow) {
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-      } else ctx.fill();
+      paintNode(ctx, n, r);
       if (n.id === this.selected || n.id === this.hover) {
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = theme.accent;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, r + 5, 0, TAU);
@@ -322,10 +306,10 @@ export class Graph {
       placed.push(b);
       const dim = active && n.id !== active && !near.has(n.id) ? 0.4 : 1;
       ctx.globalAlpha = Math.min(1, n.a) * dim * Math.min(1, 0.35 + 0.65 * n.s);
-      ctx.strokeStyle = '#05090d';
+      ctx.strokeStyle = theme.bg;
       ctx.lineWidth = 3;
       ctx.strokeText(n.label, n.sx, y);
-      ctx.fillStyle = n.hub ? '#5eead4' : strong ? '#eef6f7' : '#a9c1c6';
+      ctx.fillStyle = n.hub ? theme.accent : strong ? theme.ink : theme.soft;
       ctx.fillText(n.label, n.sx, y);
     }
   }

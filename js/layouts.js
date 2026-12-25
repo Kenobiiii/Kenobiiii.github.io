@@ -54,12 +54,12 @@ export function forceUnit(nodes, links, dims) {
   }
   const max = [0, 1, 2].map((k) => Math.max(1e-6, ...p.map((v) => Math.abs(v[k]))));
   const all = Math.max(...p.map((v) => Math.hypot(...v)));
-  return new Map(nodes.map((node, i) => [node.id, dims === 3 ? p[i].map((v) => v / all) : [p[i][0] / max[0], p[i][1] / max[1], 0]]));
+  return new Map(nodes.map((node, i) => [node.id, dims === 3 ? p[i].map((v) => (v / all) * Math.pow(Math.hypot(...p[i]) / all || 1, -0.3)) : [p[i][0] / max[0], p[i][1] / max[1], 0]]));
 }
 
 export function layout3d(unit, box) {
   const r = Math.min(box.w, box.h) * 0.47;
-  const wide = Math.min(1.35, Math.max(1, box.w / box.h));
+  const wide = Math.min(1.6, Math.max(1, box.w / box.h));
   const tall = Math.min(1.5, Math.max(1, box.h / box.w));
   return new Map([...unit].map(([id, [x, y, z]]) => [id, { x: x * r * wide, y: y * r * tall, z: z * r * wide }]));
 }

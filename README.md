@@ -12,6 +12,7 @@ Web personal que muestra mis proyectos públicos de GitHub en un grafo. Se actua
 - Node.js para generar el índice y para los tests (`node --test`)
 - GitHub Actions y GitHub Pages
 - PDF.js, incluido en `vendor/`, para leer ofertas en PDF
+- Tipografía Jost (licencia OFL), incluida en `fonts/`
 
 ## Explicación
 
@@ -32,7 +33,7 @@ const s = FOCAL / Math.max(0.4, FOCAL + (z2 / R) * d);
 return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
 ```
 
-El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en memoria normal. Solo se repinta cuando algo cambia.
+El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en memoria normal. Solo se repinta cuando algo cambia. El cielo y los halos se pintan una vez en lienzos aparte y después solo se copian.
 
 **Grafo dirigido por fuerzas.** Los nodos se repelen y los enlaces tiran como muelles. Tras 260 pasos con movimientos cada vez más pequeños, los proyectos que comparten tecnologías quedan cerca.
 
@@ -46,6 +47,7 @@ index.html, css/        página y estilos
 js/core/                catálogo, detección y comparación (Node y navegador)
 js/data.js              índice publicado y actualización desde GitHub
 js/graph.js             dibujo del grafo en Canvas 2D
+js/theme.js             colores, cielo de fondo y halos
 js/layouts.js           colocación de los nodos
 js/main.js, ui.js       estado e interfaz
 js/offer.js, i18n.js    oferta de trabajo y textos ES/EN
@@ -89,6 +91,7 @@ Personal website that shows my public GitHub projects as a graph. It updates its
 - Node.js to generate the index and run the tests (`node --test`)
 - GitHub Actions and GitHub Pages
 - PDF.js, included in `vendor/`, to read job offers in PDF
+- Jost typeface (OFL licence), included in `fonts/`
 
 ## Explanation
 
@@ -109,7 +112,7 @@ const s = FOCAL / Math.max(0.4, FOCAL + (z2 / R) * d);
 return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
 ```
 
-The canvas is created with `willReadFrequently`, which asks the browser to draw in normal memory. It is only repainted when something changes.
+The canvas is created with `willReadFrequently`, which asks the browser to draw in normal memory. It is only repainted when something changes. The sky and the halos are painted once on separate canvases and then just copied.
 
 **Force-directed graph.** Nodes repel each other and links pull like springs. After 260 steps with smaller and smaller movements, projects that share technologies end up close together.
 
@@ -123,6 +126,7 @@ index.html, css/        page and styles
 js/core/                catalogue, detection and matching (Node and browser)
 js/data.js              published index and updates from GitHub
 js/graph.js             graph drawing on Canvas 2D
+js/theme.js             colours, background sky and halos
 js/layouts.js           node placement
 js/main.js, ui.js       state and interface
 js/offer.js, i18n.js    job offer and ES/EN texts
