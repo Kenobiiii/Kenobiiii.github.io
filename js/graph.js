@@ -26,6 +26,8 @@ export class Graph {
     this.selected = null;
     this.hover = null;
     this.frames = 0;
+    this.quality = 1;
+    this.costs = [];
     this.last = 0;
     this.#listen();
     // La letra propia llega después: se vuelve a medir y pintar.
@@ -39,10 +41,9 @@ export class Graph {
   resize() {
     const w = this.canvas.clientWidth || innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
-    // En pantallas enormes se baja la resolución: a la CPU le cuesta cada píxel.
-    this.dpr = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (w * h))));
     this.w = w;
     this.h = h;
+    this.dpr = this.#scale();
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
     this.touch();
@@ -98,6 +99,7 @@ export class Graph {
     this.zone = zone;
     // La primera vez aparece ya colocado: así se ve antes.
     if (this.reduced || !this.placed) this.#settle();
+    if (!this.placed && this.nodes.size > 1) this.rush = true;
     this.placed = this.nodes.size > 1;
     this.touch();
   }
@@ -139,6 +141,28 @@ export class Graph {
     if (!this.raf) this.raf = requestAnimationFrame((t) => this.#frame(t));
   }
 
+  /** Píxeles físicos por píxel de la página. En pantallas enormes se baja: a la CPU le cuesta cada uno. */
+  #scale() {
+    return Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (this.w * this.h)))) * this.quality;
+  }
+
+  /** Si el equipo va justo de forma sostenida, baja un poco la resolución, una sola vez. */
+  #watch(start) {
+    if (this.quality < 1) return;
+    this.ctx.getImageData(0, 0, 1, 1); // obliga a terminar el dibujo, para medirlo entero
+    this.costs.push(performance.now() - start);
+    if (this.costs.length < 7) return;
+    const cost = this.costs.sort((a, b) => a - b)[3];
+    this.costs = [];
+    if (cost < 13) return;
+    this.quality = Math.max(0.7, Math.min(0.85, Math.sqrt(9 / cost)));
+    // El fondo se prepara entre dos fotogramas para que el cambio no se note.
+    setTimeout(() => {
+      backdrop(this.w, this.h, this.#scale());
+      setTimeout(() => this.resize());
+    });
+  }
+
   #frame(t) {
     this.raf = 0;
     const spinning = this.auto && this.solid && !this.pointers?.size;
@@ -171,7 +195,14 @@ export class Graph {
     } else this.depth = this.solid ? 1 : 0;
     this.moving = moving;
 
+    const start = performance.now();
     this.#draw();
+    if (this.frames > 10 && this.frames % 2 === 0) this.#watch(start);
+    if (this.rush) {
+      // El primer fotograma sale sin etiquetas para que el grafo se vea cuanto antes.
+      this.rush = false;
+      this.dirty = true;
+    }
     this.frames++;
     if (moving || spinning || this.dirty) this.#wake();
   }
@@ -267,7 +298,7 @@ export class Graph {
     ctx.setLineDash([]);
 
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
-    const deadline = performance.now() + 1.5;
+    const deadline = this.rush ? 0 : performance.now() + 1.5;
     for (const n of order) {
       const r = (n.pr = (n.hub ? 7 : n.r) * 1.08 * n.s * Math.sqrt(this.cam.zoom));
       const dim = active && n.id !== active && !near.has(n.id) ? 0.5 : 1;
@@ -284,7 +315,7 @@ export class Graph {
         ctx.stroke();
       }
     }
-    this.#labels(order, active, near);
+    if (!this.rush) this.#labels(order, active, near);
     ctx.globalAlpha = 1;
   }
 

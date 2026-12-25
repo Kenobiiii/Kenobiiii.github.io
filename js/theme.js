@@ -142,9 +142,14 @@ export function backdrop(w, h, dpr) {
   const key = `${w}x${h}x${dpr}`;
   if (sky?.key !== key) {
     const [image, ctx] = canvas(Math.round(w * dpr), Math.round(h * dpr), { alpha: false });
-    ctx.scale(dpr, dpr);
-    paintSky(ctx, w, h);
-    sky = { key, image };
+    if (sky?.w === w && sky.h === h) {
+      // Solo cambia la resolución: reducir el que ya hay es mucho más rápido.
+      ctx.drawImage(sky.image, 0, 0, image.width, image.height);
+    } else {
+      ctx.scale(dpr, dpr);
+      paintSky(ctx, w, h);
+    }
+    sky = { key, w, h, image };
   }
   return sky.image;
 }

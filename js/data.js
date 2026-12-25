@@ -42,6 +42,8 @@ async function listRepos() {
 
 /** Lista de repos al día. Los que no han cambiado no gastan ninguna petición. */
 export async function refresh(index) {
+  // La página lleva un índice resumido; el completo dice además de qué archivo sale cada tecnología.
+  index = await fetch('data/projects.json').then((r) => (r.ok ? r.json() : index)).catch(() => index);
   const repos = await listRepos();
   const cache = readCache();
   const known = new Map((index?.version === DETECT_VERSION ? index.projects : []).map((p) => [p.id, p]));

@@ -1,6 +1,6 @@
 // Diálogo de la oferta de trabajo. Todo ocurre en el navegador.
-import { findTechs, techName } from './core/catalog.js';
-import { lang, t } from './i18n.js';
+// Se descarga aparte, después de pintar el grafo. Los textos se los pasa main.js.
+import { findTechs } from './core/catalog.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,7 +24,7 @@ async function pdfText(file) {
   }
 }
 
-export function setupOffer({ onApply, has }) {
+export function setupOffer({ onApply, has, t, name }) {
   const dialog = $('offer');
   const text = $('offer-text');
   const msg = $('offer-msg');
@@ -55,7 +55,7 @@ export function setupOffer({ onApply, has }) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
-      b.textContent = techName(id, lang);
+      b.textContent = name(id);
       b.setAttribute('aria-pressed', String(!dropped.has(id)));
       if (!has(id)) b.classList.add('miss');
       b.addEventListener('click', () => {

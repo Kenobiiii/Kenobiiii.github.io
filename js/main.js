@@ -2,10 +2,10 @@ import { config } from '../config.js';
 import { byId, techName } from './core/catalog.js';
 import { arrange, related } from './core/match.js';
 import { withOverrides } from './core/overrides.js';
+import { countTechs, structure } from './core/structure.js';
 import { Graph } from './graph.js';
 import { date, lang, setLang, t } from './i18n.js';
 import { forceUnit, layout3d, layoutFlat, layoutMatch, layoutRadial } from './layouts.js';
-import { setupOffer } from './offer.js';
 import { CAT_COLORS, el, groupName, projectColor, renderChips, renderList, renderProject, renderResults } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +27,15 @@ let unit = {};
 let result = null;
 
 const graph = new Graph($('graph'), { onPick: pick, reduced });
-const offer = setupOffer({ onApply: (ids) => setWanted(ids, 'offer'), has: (id) => state.counts.has(id) });
+let offerDialog = null;
+const loadOffer = () =>
+  (offerDialog ||= import('./offer.js').then(({ setupOffer }) =>
+    setupOffer({ onApply: (ids) => setWanted(ids, 'offer'), has: (id) => state.counts.has(id), t, name: (id) => techName(id, lang) }),
+  ).catch((e) => {
+    offerDialog = null; // sin red: se vuelve a intentar en el siguiente clic
+    throw e;
+  }));
+const openOffer = () => loadOffer().then((o) => o.open());
 globalThis.__graph = graph; // para medir desde la consola
 
 // ---------- datos ----------
@@ -42,34 +50,26 @@ async function loadIndex() {
 }
 
 let shown = '';
-function setProjects(list) {
+function setProjects(list, draw = render) {
   // Lo normal es que GitHub confirme lo que ya se ve: no hay que recalcular nada.
   const signature = JSON.stringify(list.map((p) => [p.id, p.techs]));
   const same = signature === shown;
   shown = signature;
   state.projects = list.map((p) => withOverrides(p, config));
-  state.counts = new Map();
-  for (const p of state.projects) for (const id of p.techs) state.counts.set(id, (state.counts.get(id) || 0) + 1);
+  state.counts = countTechs(state.projects);
   if (state.selected && !state.projects.some((p) => p.id === state.selected)) closePanel();
   if (!same) unit = {};
-  render();
+  draw();
 }
 
 function graphData() {
-  const techs = new Set([...state.counts.keys(), ...state.wanted]);
-  const nodes = [
-    { id: 'me', kind: 'me', label: 'Pablo', color: '#ffffff', r: 6.5 },
-    ...state.projects.map((p) => ({ id: p.id, kind: 'project', label: p.name, color: projectColor(p), r: 5.5 })),
-    ...[...techs].map((id) => ({
-      id: `t:${id}`, kind: 'tech', label: techName(id, lang), color: CAT_COLORS[byId.get(id).cat], r: 2.6 + Math.min(2.4, Math.sqrt(state.counts.get(id) || 0) * 0.6),
-    })),
-  ];
-  const links = [];
-  for (const p of state.projects) {
-    links.push({ a: 'me', b: p.id, kind: 'me' });
-    for (const id of p.techs) links.push({ a: p.id, b: `t:${id}` });
-  }
-  return { nodes, links };
+  const { nodes, links } = structure(state.projects, new Set([...state.counts.keys(), ...state.wanted]));
+  const looks = {
+    me: () => ({ label: 'Pablo', color: '#ffffff', r: 6.5 }),
+    project: ({ project }) => ({ label: project.name, color: projectColor(project), r: 5.5 }),
+    tech: ({ tech }) => ({ label: techName(tech, lang), color: CAT_COLORS[byId.get(tech).cat], r: 2.6 + Math.min(2.4, Math.sqrt(state.counts.get(tech) || 0) * 0.6) }),
+  };
+  return { nodes: nodes.map((n) => ({ id: n.id, kind: n.kind, ...looks[n.kind](n) })), links };
 }
 
 // ---------- colocación ----------
@@ -364,7 +364,7 @@ $('auto').addEventListener('click', toggleAuto);
 $('fit').addEventListener('click', () => graph.fit());
 $('hide').addEventListener('click', () => toggleLeft(false));
 $('show').addEventListener('click', () => toggleLeft(true));
-$('offer-open').addEventListener('click', () => offer.open());
+$('offer-open').addEventListener('click', openOffer);
 $('r-close').addEventListener('click', () => {
   closePanel();
   render();
@@ -377,7 +377,7 @@ $('back').addEventListener('click', () => {
 $('lang').addEventListener('click', () => {
   setLang(lang === 'es' ? 'en' : 'es');
   render();
-  offer.render();
+  offerDialog?.then((o) => o.render());
 });
 addEventListener('hashchange', fromHash);
 let timer;
@@ -408,7 +408,7 @@ addEventListener('keydown', (e) => {
     r: () => state.view === '3d' && toggleAuto(),
     f: () => graph.fit(),
     h: () => toggleLeft(),
-    o: () => offer.open(),
+    o: openOffer,
     '/': () => {
       toggleLeft(true);
       $('q').focus();
@@ -440,13 +440,25 @@ const index = await loadIndex().catch((e) => {
   console.warn('Sin índice publicado:', e);
   return null;
 });
-if (index) setProjects(index.projects);
+const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+if (index && !location.hash) {
+  // Primero el grafo; los paneles, justo después.
+  setProjects(index.projects, () => {
+    // La Action deja calculadas las posiciones de la vista 3D.
+    if (index.positions) unit[3] = new Map(Object.entries(index.positions));
+    insets();
+    layout();
+  });
+  await frame();
+  render();
+} else if (index) setProjects(index.projects);
 else render();
 fromHash();
 try {
   // Primero se pinta; lo que sirve para actualizar se descarga después.
-  await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  await frame();
   const { refresh } = await import('./data.js');
+  loadOffer().catch(() => {}); // así el diálogo se abre al momento
   const live = await refresh(index);
   state.status = ['st_live'];
   setProjects(live);

@@ -38,7 +38,9 @@ El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en mem
 
 **Grafo dirigido por fuerzas.** Los nodos se repelen y los enlaces tiran como muelles. Tras 260 pasos con movimientos cada vez más pequeños, los proyectos que comparten tecnologías quedan cerca. Las posiciones se guardan en `Float64Array` para no crear objetos en cada paso.
 
-**Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar los nuevos y el resto queda para los siguientes. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2.
+**Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar los nuevos y el resto queda para los siguientes. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2. Si aun así un equipo va justo, el lienzo baja su resolución una sola vez.
+
+**Primera descarga mínima.** Al publicar, `scripts/build-site.mjs` mete en `index.html` solo lo necesario para pintar el grafo, con las posiciones de la vista 3D ya calculadas. Lo que consulta GitHub y lo que analiza ofertas se descarga después.
 
 **Límite de peticiones.** La API de GitHub permite 60 peticiones por hora sin identificarse. Comparar la fecha del último push evita volver a analizar lo que no ha cambiado, y una visita normal gasta una sola petición.
 
@@ -131,7 +133,9 @@ The canvas is created with `willReadFrequently`, which asks the browser to draw 
 
 **Force-directed graph.** Nodes repel each other and links pull like springs. After 260 steps with smaller and smaller movements, projects that share technologies end up close together. Positions are kept in a `Float64Array` so no objects are created on each step.
 
-**Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new ones and leaves the rest for the following frames. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2.
+**Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new ones and leaves the rest for the following frames. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2. If a device still struggles, the canvas lowers its resolution once.
+
+**Minimal first download.** When publishing, `scripts/build-site.mjs` puts in `index.html` only what is needed to draw the graph, with the positions of the 3D view already computed. The code that queries GitHub and the code that analyses job offers are downloaded afterwards.
 
 **Rate limiting.** The GitHub API allows 60 requests per hour without authentication. Comparing the date of the last push avoids analysing again what has not changed, so a normal visit uses a single request.
 
