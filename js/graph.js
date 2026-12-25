@@ -200,7 +200,7 @@ export class Graph {
 
     const start = performance.now();
     this.#draw();
-    if (this.frames > 10 && this.frames % 2 === 0) this.#watch(start);
+    if (this.frames > 40 && this.frames % 2 === 0) this.#watch(start);
     if (this.rush) {
       // El primer fotograma sale sin etiquetas ni estrellas para que el grafo se vea cuanto antes.
       this.rush = false;
@@ -294,18 +294,21 @@ export class Graph {
     }
     ctx.strokeStyle = theme.line;
     // Un píxel físico exacto: el navegador tiene un camino rápido y cuesta varias veces menos que 1,5 o 2.
-    ctx.lineWidth = 1 / dpr;
+    // Se dibuja en píxeles físicos: con una escala como 0,82 el redondeo daría 1,0000001 y se perdería.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.lineWidth = 1;
     for (const [key, list] of buckets) {
       ctx.globalAlpha = (key % 100) / 20;
-      ctx.setLineDash(key >= 100 ? [4, 4] : []);
+      ctx.setLineDash(key >= 100 ? [4 * dpr, 4 * dpr] : []);
       ctx.beginPath();
       for (let i = 0; i < list.length; i += 2) {
-        ctx.moveTo(list[i].sx, list[i].sy);
-        ctx.lineTo(list[i + 1].sx, list[i + 1].sy);
+        ctx.moveTo(list[i].sx * dpr, list[i].sy * dpr);
+        ctx.lineTo(list[i + 1].sx * dpr, list[i + 1].sy * dpr);
       }
       ctx.stroke();
     }
     ctx.setLineDash([]);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
     const deadline = this.rush ? 0 : performance.now() + 1.5;
