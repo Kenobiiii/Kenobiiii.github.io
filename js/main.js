@@ -1,8 +1,7 @@
 import { config } from '../config.js';
 import { byId, techName } from './core/catalog.js';
 import { arrange, related } from './core/match.js';
-import { withOverrides } from './core/project.js';
-import { loadIndex, refresh } from './data.js';
+import { withOverrides } from './core/overrides.js';
 import { Graph } from './graph.js';
 import { date, lang, setLang, t } from './i18n.js';
 import { forceUnit, layout3d, layoutFlat, layoutMatch, layoutRadial } from './layouts.js';
@@ -33,12 +32,26 @@ globalThis.__graph = graph; // para medir desde la consola
 
 // ---------- datos ----------
 
+async function loadIndex() {
+  // Al publicar, el índice va dentro de la propia página y no hace falta pedirlo.
+  const inline = document.getElementById('index-data');
+  if (inline) return JSON.parse(inline.textContent);
+  const res = await fetch('data/projects.json', { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`índice ${res.status}`);
+  return res.json();
+}
+
+let shown = '';
 function setProjects(list) {
+  // Lo normal es que GitHub confirme lo que ya se ve: no hay que recalcular nada.
+  const signature = JSON.stringify(list.map((p) => [p.id, p.techs]));
+  const same = signature === shown;
+  shown = signature;
   state.projects = list.map((p) => withOverrides(p, config));
   state.counts = new Map();
   for (const p of state.projects) for (const id of p.techs) state.counts.set(id, (state.counts.get(id) || 0) + 1);
   if (state.selected && !state.projects.some((p) => p.id === state.selected)) closePanel();
-  unit = {};
+  if (!same) unit = {};
   render();
 }
 
@@ -422,15 +435,18 @@ addEventListener('keydown', (e) => {
 
 if (small.matches) toggleLeft(false, false);
 graph.auto = !reduced;
-render();
 
 const index = await loadIndex().catch((e) => {
   console.warn('Sin índice publicado:', e);
   return null;
 });
 if (index) setProjects(index.projects);
+else render();
 fromHash();
 try {
+  // Primero se pinta; lo que sirve para actualizar se descarga después.
+  await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+  const { refresh } = await import('./data.js');
   const live = await refresh(index);
   state.status = ['st_live'];
   setProjects(live);

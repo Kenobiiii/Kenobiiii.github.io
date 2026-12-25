@@ -152,7 +152,7 @@ export function techName(id, lang = 'es') {
 }
 
 const edge = (src, flags) => new RegExp(`(?<![\\wáéíóúñ#.+-])(?:${src})(?![\\wáéíóúñ#]|\\+\\+)`, flags);
-const compiled = catalog.map((t) => ({
+const compile = () => catalog.map((t) => ({
   id: t.id,
   res: [
     ...(t.alias || []).map((a) => edge(a, 'iu')),
@@ -161,8 +161,11 @@ const compiled = catalog.map((t) => ({
   ],
 }));
 
+let compiled = null; // son cientos de expresiones: se preparan al analizar la primera oferta
+
 /** Tecnologías mencionadas en un texto libre (una oferta), por orden de aparición. */
 export function findTechs(text) {
+  compiled ||= compile();
   const hits = [];
   for (const { id, res } of compiled) {
     let at = Infinity;

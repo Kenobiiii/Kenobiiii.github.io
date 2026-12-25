@@ -7,9 +7,10 @@ Web personal que muestra mis proyectos públicos de GitHub en un grafo. Se actua
 
 ## Tecnologías
 
-- JavaScript con módulos ES, HTML y CSS, sin framework ni paso de compilación
+- JavaScript con módulos ES, HTML y CSS, sin framework
 - Canvas 2D para el grafo
 - Node.js para generar el índice y para los tests (`node --test`)
+- esbuild para unir la web en un solo archivo al publicar
 - GitHub Actions y GitHub Pages
 - PDF.js, incluido en `vendor/`, para leer ofertas en PDF
 - Tipografía Jost (licencia OFL), incluida en `fonts/`
@@ -35,7 +36,9 @@ return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
 
 El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en memoria normal. Solo se repinta cuando algo cambia. El cielo y los halos se pintan una vez en lienzos aparte y después solo se copian.
 
-**Grafo dirigido por fuerzas.** Los nodos se repelen y los enlaces tiran como muelles. Tras 260 pasos con movimientos cada vez más pequeños, los proyectos que comparten tecnologías quedan cerca.
+**Grafo dirigido por fuerzas.** Los nodos se repelen y los enlaces tiran como muelles. Tras 260 pasos con movimientos cada vez más pequeños, los proyectos que comparten tecnologías quedan cerca. Las posiciones se guardan en `Float64Array` para no crear objetos en cada paso.
+
+**Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar los nuevos y el resto queda para los siguientes. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2.
 
 **Límite de peticiones.** La API de GitHub permite 60 peticiones por hora sin identificarse. Comparar la fecha del último push evita volver a analizar lo que no ha cambiado, y una visita normal gasta una sola petición.
 
@@ -52,6 +55,7 @@ js/layouts.js           colocación de los nodos
 js/main.js, ui.js       estado e interfaz
 js/offer.js, i18n.js    oferta de trabajo y textos ES/EN
 scripts/build-index.mjs genera data/projects.json
+scripts/build-site.mjs  une la web en _site/ para publicarla
 tests/                  tests de detección, comparación y ofertas
 ```
 
@@ -67,6 +71,16 @@ Arrancar la web en `http://localhost:8080` (se para con Ctrl+C):
 
 ```bash
 npm start
+```
+
+Preparar la versión que se publica, en `_site/` (la Action lo hace sola):
+
+```bash
+npm install
+```
+
+```bash
+npm run build
 ```
 
 Pasar los tests:
@@ -86,9 +100,10 @@ Personal website that shows my public GitHub projects as a graph. It updates its
 
 ## Technologies
 
-- JavaScript with ES modules, HTML and CSS, with no framework or build step
+- JavaScript with ES modules, HTML and CSS, with no framework
 - Canvas 2D for the graph
 - Node.js to generate the index and run the tests (`node --test`)
+- esbuild to bundle the website into a single file when publishing
 - GitHub Actions and GitHub Pages
 - PDF.js, included in `vendor/`, to read job offers in PDF
 - Jost typeface (OFL licence), included in `fonts/`
@@ -114,7 +129,9 @@ return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
 
 The canvas is created with `willReadFrequently`, which asks the browser to draw in normal memory. It is only repainted when something changes. The sky and the halos are painted once on separate canvases and then just copied.
 
-**Force-directed graph.** Nodes repel each other and links pull like springs. After 260 steps with smaller and smaller movements, projects that share technologies end up close together.
+**Force-directed graph.** Nodes repel each other and links pull like springs. After 260 steps with smaller and smaller movements, projects that share technologies end up close together. Positions are kept in a `Float64Array` so no objects are created on each step.
+
+**Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new ones and leaves the rest for the following frames. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2.
 
 **Rate limiting.** The GitHub API allows 60 requests per hour without authentication. Comparing the date of the last push avoids analysing again what has not changed, so a normal visit uses a single request.
 
@@ -131,6 +148,7 @@ js/layouts.js           node placement
 js/main.js, ui.js       state and interface
 js/offer.js, i18n.js    job offer and ES/EN texts
 scripts/build-index.mjs generates data/projects.json
+scripts/build-site.mjs  bundles the website into _site/ for publishing
 tests/                  detection, matching and job offer tests
 ```
 
@@ -146,6 +164,16 @@ Start the website at `http://localhost:8080` (stop it with Ctrl+C):
 
 ```bash
 npm start
+```
+
+Prepare the published version in `_site/` (the Action does it automatically):
+
+```bash
+npm install
+```
+
+```bash
+npm run build
 ```
 
 Run the tests:

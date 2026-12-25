@@ -1,7 +1,7 @@
 // Dibuja el grafo solo con CPU: Canvas 2D, perspectiva calculada a mano y sin WebGL.
 // Solo se repinta cuando algo cambia; con la pestaña oculta el navegador pausa el bucle.
 
-import { backdrop, paintNode, theme } from './theme.js';
+import { backdrop, labelImage, labelIsFresh, paintNode, renewLabels, theme } from './theme.js';
 
 const FOCAL = 2.6; // distancia de la cámara, en radios de la escena
 const FONT = `"${theme.font}", ui-sans-serif, system-ui, sans-serif`;
@@ -30,7 +30,7 @@ export class Graph {
     this.#listen();
     // La letra propia llega después: se vuelve a medir y pintar.
     document.fonts.load(`600 12px ${FONT}`).then(() => {
-      for (const n of this.nodes.values()) n.lkey = '';
+      renewLabels();
       this.touch();
     });
     this.resize();
@@ -96,7 +96,9 @@ export class Graph {
     }
     this.solid = solid;
     this.zone = zone;
-    if (this.reduced) this.#settle();
+    // La primera vez aparece ya colocado: así se ve antes.
+    if (this.reduced || !this.placed) this.#settle();
+    this.placed = this.nodes.size > 1;
     this.touch();
   }
 
@@ -197,9 +199,11 @@ export class Graph {
   #draw() {
     const { ctx, w, h } = this;
     const project = this.#projector();
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const { dpr } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.drawImage(backdrop(w, h, this.dpr), 0, 0, w, h);
+    ctx.drawImage(backdrop(w, h, dpr), 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     if (this.zone) {
       const { zoom } = this.cam;
@@ -239,7 +243,7 @@ export class Graph {
       const b = this.nodes.get(l.b);
       const on = l.a === active || l.b === active;
       let alpha = Math.min(a.a, b.a) * (l.kind === 'me' ? 0.22 : this.zone !== null || a.hub || b.hub ? 0.6 : 0.42) * Math.min(1.3, ((a.s + b.s) / 2) ** 2);
-      alpha *= 0.8;
+      alpha *= dpr > 1 ? 1.15 : 0.8;
       if (active) alpha = on ? Math.max(alpha, 0.85 * Math.min(a.a, b.a)) : alpha * 0.45;
       const level = Math.min(20, Math.round(alpha * 20));
       if (level < 1) continue;
@@ -248,7 +252,8 @@ export class Graph {
       buckets.get(key).push(a, b);
     }
     ctx.strokeStyle = theme.line;
-    ctx.lineWidth = 1;
+    // Un píxel físico exacto: el navegador tiene un camino rápido y cuesta varias veces menos que 1,5 o 2.
+    ctx.lineWidth = 1 / dpr;
     for (const [key, list] of buckets) {
       ctx.globalAlpha = (key % 100) / 20;
       ctx.setLineDash(key >= 100 ? [4, 4] : []);
@@ -262,11 +267,14 @@ export class Graph {
     ctx.setLineDash([]);
 
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
+    const deadline = performance.now() + 1.5;
     for (const n of order) {
       const r = (n.pr = (n.hub ? 7 : n.r) * 1.08 * n.s * Math.sqrt(this.cam.zoom));
       const dim = active && n.id !== active && !near.has(n.id) ? 0.5 : 1;
       ctx.globalAlpha = Math.min(1, n.a * dim * Math.min(1, 0.45 + 0.55 * n.s));
-      paintNode(ctx, n, r);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      paintNode(ctx, n, r, dpr, performance.now() > deadline);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (n.id === this.selected || n.id === this.hover) {
         ctx.globalAlpha = 1;
         ctx.strokeStyle = theme.accent;
@@ -287,30 +295,26 @@ export class Graph {
       .filter((n) => n.a > 0.3 && (n.showLabel || n.id === active || near.has(n.id)))
       .sort((a, b) => rank(b) - rank(a) || b.s - a.s);
     const placed = [];
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.lineJoin = 'round';
+    const { dpr } = this;
+    // Preparar una etiqueta cuesta: unas pocas por fotograma y las demás en los siguientes.
+    const deadline = performance.now() + 4;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const n of list) {
       const strong = n.id === active || n.kind !== 'tech';
       const size = n.hub ? 15 : strong ? 12 : 11;
-      ctx.font = `${strong || n.hub ? 600 : 500} ${size}px ${FONT}`;
-      const key = `${n.label}|${size}`;
-      if (n.lkey !== key) {
-        n.lkey = key;
-        n.lw = ctx.measureText(n.label).width;
-      }
+      const color = n.hub ? theme.accent : strong ? theme.ink : theme.soft;
+      const label = labelImage(n.label, size, strong || n.hub ? 600 : 500, color, dpr, performance.now() > deadline);
+      if (!labelIsFresh(label)) this.dirty = true;
+      if (!label) continue;
+      const { image, width } = label;
       const y = n.sy + n.pr + 5;
-      const b = [n.sx - n.lw / 2 - 2, y - 1, n.sx + n.lw / 2 + 2, y + size + 1];
+      const b = [n.sx - width / 2 - 2, y - 1, n.sx + width / 2 + 2, y + size + 1];
       // Si no cabe sin pisar a otra más importante, no se pinta.
       if (n.id !== active && placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) continue;
       placed.push(b);
       const dim = active && n.id !== active && !near.has(n.id) ? 0.4 : 1;
       ctx.globalAlpha = Math.min(1, n.a) * dim * Math.min(1, 0.35 + 0.65 * n.s);
-      ctx.strokeStyle = theme.bg;
-      ctx.lineWidth = 3;
-      ctx.strokeText(n.label, n.sx, y);
-      ctx.fillStyle = n.hub ? theme.accent : strong ? theme.ink : theme.soft;
-      ctx.fillText(n.label, n.sx, y);
+      ctx.drawImage(image, Math.round((n.sx - width / 2 - 3) * dpr), Math.round((y - 2) * dpr));
     }
   }
 

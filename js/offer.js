@@ -4,10 +4,12 @@ import { lang, t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
+const vendor = (file) => new URL(`vendor/pdfjs/${file}`, document.baseURI).href;
+
 async function pdfText(file) {
   // pdf.js pesa casi 2 MB: solo se descarga si alguien sube un PDF.
-  const pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const pdfjs = await import(vendor('pdf.min.mjs'));
+  pdfjs.GlobalWorkerOptions.workerSrc = vendor('pdf.worker.min.mjs');
   const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
   try {
     const doc = await task.promise;

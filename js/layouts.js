@@ -12,49 +12,83 @@ function hash(s) {
 /** Muelles y repulsión, en 2 o 3 dimensiones. Se calcula una vez y se guarda en unidades −1…1. */
 export function forceUnit(nodes, links, dims) {
   const n = nodes.length;
-  const p = nodes.map((node, i) => {
-    if (node.kind === 'me') return [0, 0, 0];
-    const y = 1 - (2 * (i + 0.5)) / n;
-    const r = Math.sqrt(1 - y * y);
+  const flat = dims === 2;
+  const p = new Float64Array(n * 3);
+  const f = new Float64Array(n * 3);
+  nodes.forEach((node, i) => {
+    if (node.kind === 'me') return;
     const a = i * GOLDEN;
-    return dims === 3 ? [Math.cos(a) * r, y, Math.sin(a) * r] : [Math.cos(a) * Math.sqrt(i / n), Math.sin(a) * Math.sqrt(i / n), 0];
+    const y = 1 - (2 * (i + 0.5)) / n;
+    const r = flat ? Math.sqrt(i / n) : Math.sqrt(1 - y * y);
+    p.set(flat ? [Math.cos(a) * r, Math.sin(a) * r, 0] : [Math.cos(a) * r, y, Math.sin(a) * r], i * 3);
   });
-  const index = new Map(nodes.map((node, i) => [node.id, i]));
-  const pairs = links.map((l) => [index.get(l.a), index.get(l.b), l.kind === 'me' ? 0.75 : 0.42]);
+  const index = new Map(nodes.map((node, i) => [node.id, i * 3]));
+  const from = Int32Array.from(links, (l) => index.get(l.a));
+  const to = Int32Array.from(links, (l) => index.get(l.b));
+  const length = Float64Array.from(links, (l) => (l.kind === 'me' ? 0.75 : 0.42));
+  const push = flat ? 0.035 : 0.05;
+  const end = n * 3;
   const steps = 260;
   for (let s = 0; s < steps; s++) {
     const heat = 0.09 * (1 - s / steps);
-    const f = p.map(() => [0, 0, 0]);
-    for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        const d = [0, 1, 2].map((k) => p[i][k] - p[j][k]);
-        const q = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 1e-4;
-        const w = (dims === 3 ? 0.05 : 0.035) / q;
-        for (let k = 0; k < dims; k++) {
-          f[i][k] += d[k] * w;
-          f[j][k] -= d[k] * w;
-        }
+    f.fill(0);
+    for (let i = 0; i < end; i += 3) {
+      const x = p[i];
+      const y = p[i + 1];
+      const z = p[i + 2];
+      let fx = 0;
+      let fy = 0;
+      let fz = 0;
+      for (let j = i + 3; j < end; j += 3) {
+        const dx = x - p[j];
+        const dy = y - p[j + 1];
+        const dz = z - p[j + 2];
+        const w = push / (dx * dx + dy * dy + dz * dz + 1e-4);
+        fx += dx * w;
+        fy += dy * w;
+        fz += dz * w;
+        f[j] -= dx * w;
+        f[j + 1] -= dy * w;
+        f[j + 2] -= dz * w;
       }
+      f[i] += fx;
+      f[i + 1] += fy;
+      f[i + 2] += fz;
     }
-    for (const [a, b, len] of pairs) {
-      const d = [0, 1, 2].map((k) => p[b][k] - p[a][k]);
-      const dist = Math.hypot(...d) || 1e-3;
-      const w = (0.35 * (dist - len)) / dist;
-      for (let k = 0; k < dims; k++) {
-        f[a][k] += d[k] * w;
-        f[b][k] -= d[k] * w;
-      }
+    for (let l = 0; l < from.length; l++) {
+      const a = from[l];
+      const b = to[l];
+      const dx = p[b] - p[a];
+      const dy = p[b + 1] - p[a + 1];
+      const dz = p[b + 2] - p[a + 2];
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-3;
+      const w = (0.35 * (dist - length[l])) / dist;
+      f[a] += dx * w;
+      f[a + 1] += dy * w;
+      f[a + 2] += dz * w;
+      f[b] -= dx * w;
+      f[b + 1] -= dy * w;
+      f[b + 2] -= dz * w;
     }
-    for (let i = 0; i < n; i++) {
-      if (nodes[i].kind === 'me') continue;
-      const len = Math.hypot(...f[i]) || 1;
-      const step = Math.min(len, 1) * heat;
-      for (let k = 0; k < dims; k++) p[i][k] += (f[i][k] / len) * step - p[i][k] * 0.004;
+    for (let i = 0; i < end; i += 3) {
+      if (nodes[i / 3].kind === 'me') continue;
+      const len = Math.sqrt(f[i] * f[i] + f[i + 1] * f[i + 1] + f[i + 2] * f[i + 2]) || 1;
+      const step = (Math.min(len, 1) * heat) / len;
+      for (let k = i; k < i + 3; k++) p[k] += f[k] * step - p[k] * 0.004;
     }
   }
-  const max = [0, 1, 2].map((k) => Math.max(1e-6, ...p.map((v) => Math.abs(v[k]))));
-  const all = Math.max(...p.map((v) => Math.hypot(...v)));
-  return new Map(nodes.map((node, i) => [node.id, dims === 3 ? p[i].map((v) => (v / all) * Math.pow(Math.hypot(...p[i]) / all || 1, -0.3)) : [p[i][0] / max[0], p[i][1] / max[1], 0]]));
+  const at = nodes.map((_, i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]);
+  if (flat) {
+    const mx = Math.max(1e-6, ...at.map((v) => Math.abs(v[0])));
+    const my = Math.max(1e-6, ...at.map((v) => Math.abs(v[1])));
+    return new Map(nodes.map((node, i) => [node.id, [at[i][0] / mx, at[i][1] / my, 0]]));
+  }
+  // Se acercan un poco los más alejados para aprovechar mejor el espacio.
+  const all = Math.max(1e-6, ...at.map((v) => Math.hypot(...v)));
+  return new Map(nodes.map((node, i) => {
+    const k = Math.pow(Math.hypot(...at[i]) / all || 1, -0.3) / all;
+    return [node.id, at[i].map((v) => v * k)];
+  }));
 }
 
 export function layout3d(unit, box) {

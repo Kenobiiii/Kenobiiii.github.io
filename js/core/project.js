@@ -31,14 +31,6 @@ export async function analyse(repo, { tree, read }) {
   return { ...basics(repo), langs, techs, why, readme };
 }
 
-/** Aplica las correcciones de config.js. Se hace al mostrar, para no guardarlas en la caché. */
-export function withOverrides(project, config) {
-  const o = config.overrides[project.name] || {};
-  const removed = new Set(o.remove || []);
-  const techs = [...new Set([...project.techs, ...(o.add || [])])].filter((t) => !removed.has(t));
-  return { ...project, techs, langs: project.langs.filter((l) => !removed.has(l.id)), description: o.description || null };
-}
-
 export const treeUrl = (repo) => `https://api.github.com/repos/${repo.full_name}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`;
 export const rawUrl = (repo, path) =>
   `https://raw.githubusercontent.com/${repo.full_name}/${encodeURIComponent(repo.default_branch)}/${path.split('/').map(encodeURIComponent).join('/')}`;

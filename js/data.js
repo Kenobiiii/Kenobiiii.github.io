@@ -1,4 +1,4 @@
-// Datos: primero el índice publicado (al instante) y después lo que haya cambiado en GitHub.
+// Actualización desde GitHub: compara el índice publicado con lo que hay ahora y analiza solo lo que ha cambiado.
 import { config } from '../config.js';
 import { DETECT_VERSION } from './core/detect.js';
 import { analyse, basics, blobs, isVisible, rawUrl, treeUrl } from './core/project.js';
@@ -26,12 +26,6 @@ function writeCache(projects) {
 async function getJson(url) {
   const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
   if (!res.ok) throw Object.assign(new Error(`GitHub ${res.status}`), { status: res.status });
-  return res.json();
-}
-
-export async function loadIndex() {
-  const res = await fetch('data/projects.json', { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`índice ${res.status}`);
   return res.json();
 }
 
