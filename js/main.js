@@ -1,0 +1,441 @@
+import { config } from '../config.js';
+import { byId, techName } from './core/catalog.js';
+import { arrange, related } from './core/match.js';
+import { withOverrides } from './core/project.js';
+import { loadIndex, refresh } from './data.js';
+import { Graph } from './graph.js';
+import { date, lang, setLang, t } from './i18n.js';
+import { forceUnit, layout3d, layoutFlat, layoutMatch, layoutRadial } from './layouts.js';
+import { setupOffer } from './offer.js';
+import { CAT_COLORS, el, groupName, projectColor, renderChips, renderList, renderProject, renderResults } from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = matchMedia('(max-width: 860px)');
+
+const state = {
+  projects: [],
+  counts: new Map(),
+  wanted: [],
+  mode: 'filter', // 'filter' | 'offer'
+  view: '3d', // '3d' | 'radial' | 'flat' | 'match'
+  free: '3d', // vista a la que se vuelve al quitar los filtros
+  selected: null,
+  panel: null, // null | 'list' | 'results' | 'project'
+  status: ['st_loading'],
+};
+let unit = {};
+let result = null;
+
+const graph = new Graph($('graph'), { onPick: pick, reduced });
+const offer = setupOffer({ onApply: (ids) => setWanted(ids, 'offer'), has: (id) => state.counts.has(id) });
+globalThis.__graph = graph; // para medir desde la consola
+
+// ---------- datos ----------
+
+function setProjects(list) {
+  state.projects = list.map((p) => withOverrides(p, config));
+  state.counts = new Map();
+  for (const p of state.projects) for (const id of p.techs) state.counts.set(id, (state.counts.get(id) || 0) + 1);
+  if (state.selected && !state.projects.some((p) => p.id === state.selected)) closePanel();
+  unit = {};
+  render();
+}
+
+function graphData() {
+  const techs = new Set([...state.counts.keys(), ...state.wanted]);
+  const nodes = [
+    { id: 'me', kind: 'me', label: 'Pablo', color: '#ffffff', r: 6.5 },
+    ...state.projects.map((p) => ({ id: p.id, kind: 'project', label: p.name, color: projectColor(p), r: 5.5 })),
+    ...[...techs].map((id) => ({
+      id: `t:${id}`, kind: 'tech', label: techName(id, lang), color: CAT_COLORS[byId.get(id).cat], r: 2.6 + Math.min(2.4, Math.sqrt(state.counts.get(id) || 0) * 0.6),
+    })),
+  ];
+  const links = [];
+  for (const p of state.projects) {
+    links.push({ a: 'me', b: p.id, kind: 'me' });
+    for (const id of p.techs) links.push({ a: p.id, b: `t:${id}` });
+  }
+  return { nodes, links };
+}
+
+// ---------- colocación ----------
+
+function layout() {
+  const { nodes, links } = graphData();
+  graph.setData(nodes, links);
+  const box = graph.box;
+  const filtering = state.wanted.length > 0;
+  result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
+
+  if (state.view === 'match' && filtering) {
+    const { pos, zone } = layoutMatch(result, state.wanted, box);
+    if (zone && !result.center.length) zone.label = t('zone_none');
+    const near = [];
+    for (const m of [...result.center, ...result.sides.flatMap((s) => s.items)]) {
+      for (const id of m.exact) near.push({ a: m.project.id, b: `t:${id}` });
+      for (const n of m.near) near.push({ a: m.project.id, b: `t:${n.want}`, dashed: true });
+    }
+    graph.setLinks(near);
+    // Los que no encajan se quedan alrededor, casi apagados.
+    result.rest.forEach((m, i) => {
+      const a = (i / result.rest.length) * Math.PI * 2 + 0.3;
+      pos.set(m.project.id, { x: Math.cos(a) * box.w * 0.52, y: Math.sin(a) * box.h * 0.52, z: 0 });
+    });
+    const missing = new Set(result.missing);
+    graph.arrange(pos, {
+      solid: false,
+      zone,
+      look: (n) => {
+        if (n.kind === 'tech') {
+          const id = n.id.slice(2);
+          return state.wanted.includes(id) ? { a: missing.has(id) ? 0.55 : 1, label: true, hollow: missing.has(id), hub: true } : { a: 0 };
+        }
+        if (n.kind === 'me') return { a: 0 };
+        return result.rest.some((m) => m.project.id === n.id) ? { a: 0.13 } : { a: 1, label: true };
+      },
+    });
+    return;
+  }
+
+  let pos;
+  if (state.view === 'radial') pos = layoutRadial(nodes, links, box, state.selected || 'me');
+  else {
+    const dims = state.view === '3d' ? 3 : 2;
+    unit[dims] ||= forceUnit(nodes, links, dims);
+    // Una tecnología pedida que nadie usa no está en el cálculo guardado: se queda sin dibujar.
+    pos = (dims === 3 ? layout3d : layoutFlat)(new Map([...unit[dims]].map(([k, v]) => [k, v])), box);
+  }
+  const ok = filtering && new Set([...result.center, ...result.sides.flatMap((s) => s.items)].map((m) => m.project.id));
+  graph.arrange(pos, {
+    solid: state.view === '3d',
+    look: (n) => {
+      if (n.kind === 'tech' && !state.counts.has(n.id.slice(2))) return { a: 0 };
+      if (!filtering) return { a: 1, label: true };
+      const on = n.kind === 'tech' ? state.wanted.some((w) => n.id === `t:${w}` || (state.mode === 'offer' && related(w, n.id.slice(2)))) : ok.has(n.id);
+      return { a: on ? 1 : 0.16, label: on };
+    },
+  });
+}
+
+// ---------- interfaz ----------
+
+function insets() {
+  const left = !$('left').hidden && !small.matches ? $('left').offsetWidth + 12 : 0;
+  const open = !$('right').hidden;
+  graph.setInset({
+    l: left,
+    r: open && !small.matches ? $('right').offsetWidth + 12 : 0,
+    t: small.matches || !$('bar').hidden ? 52 : 0,
+    b: open && small.matches ? $('right').offsetHeight + 8 : 0,
+  });
+  const bar = $('bar');
+  if (small.matches) bar.style.left = bar.style.maxWidth = '';
+  else {
+    const free = graph.w - graph.inset.l - graph.inset.r;
+    bar.style.left = `${graph.inset.l + free / 2}px`;
+    bar.style.maxWidth = `${free - 24}px`;
+  }
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
+  $('q').placeholder = t('search');
+  $('q').setAttribute('aria-label', t('search'));
+  $('lang').textContent = lang === 'es' ? 'EN' : 'ES';
+  $('graph').setAttribute('aria-label', t('graph'));
+  for (const [id, key] of [['lang', 'other_lang'], ['hide', 'hide'], ['show', 'show'], ['r-close', 'close'], ['offer-close', 'close'], ['back', 'back']]) {
+    $(id).setAttribute('aria-label', t(key));
+    $(id).title = t(key);
+  }
+  $('gh').href = `https://github.com/${config.user}`;
+
+  const filtering = state.wanted.length > 0;
+  $('clear').hidden = !filtering;
+  $('hint').hidden = filtering;
+  const focused = document.activeElement?.dataset?.tech;
+  renderChips($('chips'), state.counts, state.wanted, toggleTech);
+  if (focused) $('chips').querySelector(`[data-tech="${focused}"]`)?.focus();
+  for (const b of document.querySelectorAll('[data-view]')) {
+    if (b.dataset.view === 'match') b.hidden = !filtering;
+    b.classList.toggle('on', b.dataset.view === state.view);
+    b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+  }
+  $('auto').hidden = state.view !== '3d';
+  $('auto').setAttribute('aria-pressed', String(graph.auto));
+  const [key, ...args] = state.status;
+  $('status').replaceChildren(...(state.projects.length ? [t('status', state.projects.length, state.counts.size), el('br')] : []), t(key, ...args));
+
+  result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
+  renderBar();
+  renderPanel();
+  insets();
+  layout();
+}
+
+function renderBar() {
+  const bar = $('bar');
+  bar.hidden = !result || !state.projects.length;
+  if (bar.hidden) return;
+  if (state.mode === 'offer') {
+    const partial = result.sides.reduce((s, g) => s + g.items.length, 0);
+    const [n, text, rest] = t('bar_offer', result.center.length, partial);
+    bar.replaceChildren(el('span', {}, el('b', { textContent: n }), text), partial ? el('span', { textContent: rest }) : '');
+    return;
+  }
+  const all = state.wanted.map((id) => techName(id, lang)).join(' + ');
+  bar.replaceChildren(
+    el('span', {}, `${all}: `, el('b', { textContent: String(result.center.length) })),
+    ...result.sides.slice(0, 5).map((s) => el('span', { textContent: `${groupName(s.techs, state.wanted.length)}: ${s.items.length}` })),
+  );
+}
+
+function renderPanel() {
+  const { panel } = state;
+  const p = panel === 'project' && state.projects.find((x) => x.id === state.selected);
+  $('right').hidden = !panel;
+  $('list').setAttribute('aria-pressed', String(panel === 'list'));
+  $('back').hidden = !(panel === 'project' && state.wanted.length);
+  graph.selected = p ? p.id : null;
+  if (!panel) return;
+  const body = $('r-body');
+  if (p) {
+    $('r-title').textContent = p.name;
+    renderProject(body, p, state.projects, { wanted: state.wanted, mode: state.mode, onProject: openProject, onTech: toggleTech });
+  } else if (panel === 'results' && result) {
+    $('r-title').textContent = t(state.mode === 'offer' ? 'offer_results' : 'results');
+    renderResults(body, result, state.wanted, state.mode, openProject);
+  } else {
+    $('r-title').textContent = t('all_projects');
+    renderList(body, state.projects, openProject);
+  }
+}
+
+function openProject(id) {
+  state.selected = id;
+  state.panel = 'project';
+  render();
+  $('r-body').scrollTop = 0;
+  if ($('right').contains(document.activeElement) || document.activeElement === document.body) $('r-title').focus({ preventScroll: true });
+}
+
+function closePanel() {
+  state.panel = null;
+  state.selected = null;
+}
+
+function pick(id) {
+  if (!id) {
+    if (state.panel === 'project') {
+      state.selected = null;
+      state.panel = state.wanted.length && !small.matches ? 'results' : null;
+      render();
+    }
+  } else if (id.startsWith('t:')) toggleTech(id.slice(2));
+  else if (id === 'me') {
+    closePanel();
+    render();
+  } else openProject(id);
+}
+
+function toggleTech(id) {
+  const on = state.wanted.includes(id);
+  setWanted(on ? state.wanted.filter((w) => w !== id) : [...state.wanted, id], state.wanted.length ? state.mode : 'filter');
+}
+
+function setWanted(ids, mode = 'filter', { push = true } = {}) {
+  state.wanted = ids.filter((id) => byId.has(id));
+  state.mode = state.wanted.length ? mode : 'filter';
+  state.selected = null;
+  if (state.wanted.length) {
+    if (state.view !== 'match') state.free = state.view;
+    state.view = 'match';
+    // En el móvil el panel taparía medio grafo mientras se elige: solo se abre con una oferta.
+    state.panel = small.matches && mode !== 'offer' ? null : 'results';
+    if (small.matches && mode === 'offer') toggleLeft(false, false);
+  } else {
+    if (state.view === 'match') state.view = state.free;
+    state.panel = null;
+  }
+  Object.assign(graph.cam, { zoom: 1, x: 0, y: 0 });
+  if (push) {
+    const hash = state.wanted.length ? `#tech=${state.wanted.join(',')}${state.mode === 'offer' ? '&offer' : ''}` : '';
+    history.replaceState(null, '', hash || location.pathname + location.search);
+  }
+  render();
+}
+
+function setView(v) {
+  state.view = v;
+  if (v !== 'match') state.free = v;
+  Object.assign(graph.cam, { zoom: 1, x: 0, y: 0 });
+  render();
+}
+
+function toggleLeft(show = $('left').hidden, redraw = true) {
+  $('left').hidden = !show;
+  $('show').hidden = show;
+  if (redraw) {
+    insets();
+    layout();
+  }
+}
+
+function toggleList() {
+  if (state.panel === 'list' || state.panel === 'results') state.panel = null;
+  else state.panel = state.wanted.length ? 'results' : 'list';
+  state.selected = null;
+  if (small.matches && state.panel) toggleLeft(false, false);
+  render();
+}
+
+function toggleAuto() {
+  graph.setAuto(!graph.auto);
+  $('auto').setAttribute('aria-pressed', String(graph.auto));
+}
+
+function fromHash() {
+  const [techs, ...flags] = decodeURIComponent(location.hash.slice(1)).split('&');
+  const ids = techs.startsWith('tech=') ? [...new Set(techs.slice(5).split(',').filter((id) => byId.has(id)))] : [];
+  if (ids.join() !== state.wanted.join()) setWanted(ids, flags.includes('offer') ? 'offer' : 'filter', { push: false });
+}
+
+// ---------- búsqueda ----------
+
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+function search() {
+  const q = plain($('q').value.trim());
+  const box = $('found');
+  box.hidden = !q;
+  if (!q) return;
+  const rank = (s) => (plain(s) === q ? 0 : plain(s).startsWith(q) ? 1 : plain(s).includes(q) ? 2 : 9);
+  const hits = [
+    ...[...state.counts.keys()].map((id) => ({ name: techName(id, lang), info: `${state.counts.get(id)}`, r: rank(techName(id, lang)), go: () => state.wanted.includes(id) || toggleTech(id) })),
+    ...state.projects.map((p) => ({ name: p.name, info: t('project'), r: rank(p.name) + 0.5, go: () => openProject(p.id) })),
+  ].filter((h) => h.r < 9).sort((a, b) => a.r - b.r).slice(0, 8);
+  box.replaceChildren(...(hits.length
+    ? hits.map((h) => el('li', {}, el('button', {
+        type: 'button',
+        onclick: () => {
+          $('q').value = '';
+          box.hidden = true;
+          if (small.matches) toggleLeft(false, false);
+          h.go();
+        },
+      }, h.name, el('small', { textContent: h.info }))))
+    : [el('li', {}, el('p', { textContent: t('nothing') }))]));
+}
+
+// ---------- eventos ----------
+
+$('q').addEventListener('input', search);
+$('q').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('found').querySelector('button')?.click();
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    $('found').querySelector('button')?.focus();
+  }
+});
+$('found').addEventListener('keydown', (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const all = [...$('found').querySelectorAll('button')];
+  (all[all.indexOf(document.activeElement) + step] || $('q')).focus();
+});
+$('clear').addEventListener('click', () => setWanted([]));
+for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => setView(b.dataset.view));
+$('list').addEventListener('click', toggleList);
+$('auto').addEventListener('click', toggleAuto);
+$('fit').addEventListener('click', () => graph.fit());
+$('hide').addEventListener('click', () => toggleLeft(false));
+$('show').addEventListener('click', () => toggleLeft(true));
+$('offer-open').addEventListener('click', () => offer.open());
+$('r-close').addEventListener('click', () => {
+  closePanel();
+  render();
+});
+$('back').addEventListener('click', () => {
+  state.selected = null;
+  state.panel = 'results';
+  render();
+});
+$('lang').addEventListener('click', () => {
+  setLang(lang === 'es' ? 'en' : 'es');
+  render();
+  offer.render();
+});
+addEventListener('hashchange', fromHash);
+let timer;
+addEventListener('resize', () => {
+  graph.resize();
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    insets();
+    layout();
+  }, 80);
+});
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $('offer').open) return;
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) {
+    if (e.key === 'Escape') {
+      $('q').value = '';
+      search();
+      e.target.blur();
+    }
+    return;
+  }
+  const keys = {
+    1: () => setView('3d'),
+    2: () => setView('radial'),
+    3: () => setView('flat'),
+    l: toggleList,
+    r: () => state.view === '3d' && toggleAuto(),
+    f: () => graph.fit(),
+    h: () => toggleLeft(),
+    o: () => offer.open(),
+    '/': () => {
+      toggleLeft(true);
+      $('q').focus();
+    },
+    '+': () => graph.zoomBy(1.2),
+    '-': () => graph.zoomBy(1 / 1.2),
+    Escape: () => {
+      if (state.panel === 'project') pick(null);
+      else if (state.wanted.length) setWanted([]);
+      else if (state.panel) {
+        closePanel();
+        render();
+      }
+    },
+  };
+  const run = keys[e.key.toLowerCase()] || keys[e.key];
+  if (run) {
+    e.preventDefault();
+    run();
+  }
+});
+
+// ---------- arranque ----------
+
+if (small.matches) toggleLeft(false, false);
+graph.auto = !reduced;
+render();
+
+const index = await loadIndex().catch((e) => {
+  console.warn('Sin índice publicado:', e);
+  return null;
+});
+if (index) setProjects(index.projects);
+fromHash();
+try {
+  const live = await refresh(index);
+  state.status = ['st_live'];
+  setProjects(live);
+} catch (e) {
+  console.warn('GitHub no responde:', e);
+  state.status = index ? ['st_old', date(index.generated)] : ['st_none'];
+  render();
+}

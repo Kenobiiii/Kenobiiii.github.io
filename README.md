@@ -1,100 +1,153 @@
-# Frontend Mentor - Contact form
+<a id="es"></a>
+**ES** | [EN](#en)
 
-![Design preview for the Contact form coding challenge](./design/desktop-preview.jpg)
+# Kenobiiii.github.io
 
-## Welcome! 👋
+Web personal que muestra mis proyectos públicos de GitHub en un grafo. Se actualiza sola al abrirla, se puede filtrar por tecnologías y permite comparar una oferta de trabajo con los proyectos. Está publicada en [kenobiiii.github.io](https://kenobiiii.github.io/).
 
-Thanks for checking out this front-end coding challenge.
+## Tecnologías
 
-[Frontend Mentor](https://www.frontendmentor.io) challenges help you improve your coding skills by building realistic projects.
+- JavaScript con módulos ES, HTML y CSS, sin framework ni paso de compilación
+- Canvas 2D para el grafo
+- Node.js para generar el índice y para los tests (`node --test`)
+- GitHub Actions y GitHub Pages
+- PDF.js, incluido en `vendor/`, para leer ofertas en PDF
 
-**To do this challenge, you need a good understanding of HTML, CSS and JavaScript.**
+## Explicación
 
-## The challenge
+Una Action genera `data/projects.json` cada día y en cada push. Lee el árbol de archivos de cada repo y unos pocos ficheros clave: dependencias, Dockerfiles, cabeceras de C e imports de Python. Con eso deduce las tecnologías.
 
-Your challenge is to build out this contact form and get it looking as close to the design as possible. Pay particular attention to making this form accessible. Building accessible forms is a key skill for front-end developers. So this is a perfect challenge to practice.
+Al abrir la web se pinta ese índice y se hace una petición a GitHub con la lista de repos. Los que son nuevos o han cambiado se analizan en el navegador con el mismo código que usa la Action. El resultado se guarda en `localStorage`. Si GitHub no responde, se muestra el último índice y su fecha.
 
-You can use any tools you like to help you complete the challenge. So if you've got something you'd like to practice, feel free to give it a go.
+GitHub cuenta como propias las librerías copiadas dentro de un repo. Por eso los lenguajes se calculan aquí, sin carpetas como `MLX42` o `node_modules`.
 
-Your users should be able to: 
+Al filtrar, los proyectos que usan todas las tecnologías elegidas van al centro y los que solo usan algunas se colocan alrededor de la suya. Al comparar una oferta, una tecnología parecida (MariaDB si piden MySQL) cuenta la mitad que una exacta y se marca como similar. El texto de la oferta no sale del navegador. La búsqueda se basa en un catálogo, así que una tecnología que no esté en él no se reconoce.
 
-- Complete the form and see a success toast message upon successful submission
-- Receive form validation messages if:
-  - A required field has been missed
-  - The email address is not formatted correctly
-- Complete the form only using their keyboard
-- Have inputs, error messages, and the success message announced on their screen reader
-- View the optimal layout for the interface depending on their device's screen size
-- See hover and focus states for all interactive elements on the page
+### Conceptos nuevos
 
-Want some support on the challenge? [Join our community](https://www.frontendmentor.io/community) and ask questions in the **#help** channel.
+**Proyección en perspectiva sin GPU.** Cada nodo tiene coordenadas en 3D. Se rotan con la cámara y se escalan según la profundidad, todo con aritmética en la CPU:
 
-## Where to find everything
+```js
+const s = FOCAL / Math.max(0.4, FOCAL + (z2 / R) * d);
+return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
+```
 
-Your task is to build out the project to the designs inside the `/design` folder. You will find both a mobile and a desktop version of the design. 
+El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en memoria normal. Solo se repinta cuando algo cambia.
 
-The designs are in JPG static format. Using JPGs will mean that you'll need to use your best judgment for styles such as `font-size`, `padding` and `margin`. 
+**Grafo dirigido por fuerzas.** Los nodos se repelen y los enlaces tiran como muelles. Tras 260 pasos con movimientos cada vez más pequeños, los proyectos que comparten tecnologías quedan cerca.
 
-If you would like the design files (we provide Sketch & Figma versions) to inspect the design in more detail, you can [subscribe as a PRO member](https://www.frontendmentor.io/pro).
+**Límite de peticiones.** La API de GitHub permite 60 peticiones por hora sin identificarse. Comparar la fecha del último push evita volver a analizar lo que no ha cambiado, y una visita normal gasta una sola petición.
 
-All the required assets for this project are in the `/assets` folder. The images are already exported for the correct screen size and optimized.
+## Estructura
 
-We also include variable and static font files for the required fonts for this project. You can choose to either link to Google Fonts or use the local font files to host the fonts yourself. Note that we've removed the static font files for the font weights that aren't needed for this project.
+```
+config.js               usuario, repos ocultos y correcciones por repo
+index.html, css/        página y estilos
+js/core/                catálogo, detección y comparación (Node y navegador)
+js/data.js              índice publicado y actualización desde GitHub
+js/graph.js             dibujo del grafo en Canvas 2D
+js/layouts.js           colocación de los nodos
+js/main.js, ui.js       estado e interfaz
+js/offer.js, i18n.js    oferta de trabajo y textos ES/EN
+scripts/build-index.mjs genera data/projects.json
+tests/                  tests de detección, comparación y ofertas
+```
 
-There is also a `style-guide.md` file containing the information you'll need, such as color palette and fonts.
+## Uso
 
-## Building your project
+Generar el índice (hace falta Node.js 22 o superior):
 
-Feel free to use any workflow that you feel comfortable with. Below is a suggested process, but do not feel like you need to follow these steps:
+```bash
+npm run index
+```
 
-1. Initialize your project as a public repository on [GitHub](https://github.com/). Creating a repo will make it easier to share your code with the community if you need help. If you're not sure how to do this, [have a read-through of this Try Git resource](https://try.github.io/).
-2. Configure your repository to publish your code to a web address. This will also be useful if you need some help during a challenge as you can share the URL for your project with your repo URL. There are a number of ways to do this, and we provide some recommendations below.
-3. Look through the designs to start planning out how you'll tackle the project. This step is crucial to help you think ahead for CSS classes to create reusable styles.
-4. Before adding any styles, structure your content with HTML. Writing your HTML first can help focus your attention on creating well-structured content.
-5. Write out the base styles for your project, including general content styles, such as `font-family` and `font-size`.
-6. Start adding styles to the top of the page and work down. Only move on to the next section once you're happy you've completed the area you're working on.
+Arrancar la web en `http://localhost:8080` (se para con Ctrl+C):
 
-## Deploying your project
+```bash
+npm start
+```
 
-As mentioned above, there are many ways to host your project for free. Our recommend hosts are:
+Pasar los tests:
 
-- [GitHub Pages](https://pages.github.com/)
-- [Vercel](https://vercel.com/)
-- [Netlify](https://www.netlify.com/)
+```bash
+npm test
+```
 
-You can host your site using one of these solutions or any of our other trusted providers. [Read more about our recommended and trusted hosts](https://medium.com/frontend-mentor/frontend-mentor-trusted-hosting-providers-bf000dfebe).
+Para ocultar un repo, cambiar su descripción o corregir sus tecnologías se edita `config.js`. Para reconocer una tecnología nueva se añade a `js/core/catalog.js`.
 
-## Create a custom `README.md`
+<a id="en"></a>
+[ES](#es) | **EN**
 
-We strongly recommend overwriting this `README.md` with a custom one. We've provided a template inside the [`README-template.md`](./README-template.md) file in this starter code.
+# Kenobiiii.github.io
 
-The template provides a guide for what to add. A custom `README` will help you explain your project and reflect on your learnings. Please feel free to edit our template as much as you like.
+Personal website that shows my public GitHub projects as a graph. It updates itself when opened, can be filtered by technology and lets you compare a job offer with the projects. It is published at [kenobiiii.github.io](https://kenobiiii.github.io/).
 
-Once you've added your information to the template, delete this file and rename the `README-template.md` file to `README.md`. That will make it show up as your repository's README file.
+## Technologies
 
-## Submitting your solution
+- JavaScript with ES modules, HTML and CSS, with no framework or build step
+- Canvas 2D for the graph
+- Node.js to generate the index and run the tests (`node --test`)
+- GitHub Actions and GitHub Pages
+- PDF.js, included in `vendor/`, to read job offers in PDF
 
-Submit your solution on the platform for the rest of the community to see. Follow our ["Complete guide to submitting solutions"](https://medium.com/frontend-mentor/a-complete-guide-to-submitting-solutions-on-frontend-mentor-ac6384162248) for tips on how to do this.
+## Explanation
 
-Remember, if you're looking for feedback on your solution, be sure to ask questions when submitting it. The more specific and detailed you are with your questions, the higher the chance you'll get valuable feedback from the community.
+An Action generates `data/projects.json` every day and on every push. It reads each repo's file tree and a few key files: dependencies, Dockerfiles, C headers and Python imports. The technologies are worked out from those.
 
-## Sharing your solution
+When the website opens, it draws that index and makes one request to GitHub for the list of repos. New or changed ones are analysed in the browser with the same code the Action uses. The result is stored in `localStorage`. If GitHub does not respond, the last index is shown with its date.
 
-There are multiple places you can share your solution:
+GitHub counts libraries copied into a repo as the author's own code. That is why languages are calculated here, leaving out folders such as `MLX42` or `node_modules`.
 
-1. Share your solution page in the **#finished-projects** channel of our [community](https://www.frontendmentor.io/community). 
-2. Tweet [@frontendmentor](https://twitter.com/frontendmentor) and mention **@frontendmentor**, including the repo and live URLs in the tweet. We'd love to take a look at what you've built and help share it around.
-3. Share your solution on other social channels like LinkedIn.
-4. Blog about your experience building your project. Writing about your workflow, technical choices, and talking through your code is a brilliant way to reinforce what you've learned. Great platforms to write on are [dev.to](https://dev.to/), [Hashnode](https://hashnode.com/), and [CodeNewbie](https://community.codenewbie.org/).
+When filtering, projects that use every selected technology go to the centre, and those that use only some are placed around theirs. When comparing a job offer, a similar technology (MariaDB when MySQL is requested) counts half as much as an exact one and is marked as similar. The text of the offer never leaves the browser. The search relies on a catalogue, so a technology that is not in it will not be recognised.
 
-We provide templates to help you share your solution once you've submitted it on the platform. Please do edit them and include specific questions when you're looking for feedback. 
+### New concepts
 
-The more specific you are with your questions the more likely it is that another member of the community will give you feedback.
+**Perspective projection without a GPU.** Each node has 3D coordinates. They are rotated with the camera and scaled by depth, all with CPU arithmetic:
 
-## Got feedback for us?
+```js
+const s = FOCAL / Math.max(0.4, FOCAL + (z2 / R) * d);
+return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
+```
 
-We love receiving feedback! We're always looking to improve our challenges and our platform. So if you have anything you'd like to mention, please email hi[at]frontendmentor[dot]io.
+The canvas is created with `willReadFrequently`, which asks the browser to draw in normal memory. It is only repainted when something changes.
 
-This challenge is completely free. Please share it with anyone who will find it useful for practice.
+**Force-directed graph.** Nodes repel each other and links pull like springs. After 260 steps with smaller and smaller movements, projects that share technologies end up close together.
 
-**Have fun building!** 🚀
+**Rate limiting.** The GitHub API allows 60 requests per hour without authentication. Comparing the date of the last push avoids analysing again what has not changed, so a normal visit uses a single request.
+
+## Structure
+
+```
+config.js               user, hidden repos and per-repo corrections
+index.html, css/        page and styles
+js/core/                catalogue, detection and matching (Node and browser)
+js/data.js              published index and updates from GitHub
+js/graph.js             graph drawing on Canvas 2D
+js/layouts.js           node placement
+js/main.js, ui.js       state and interface
+js/offer.js, i18n.js    job offer and ES/EN texts
+scripts/build-index.mjs generates data/projects.json
+tests/                  detection, matching and job offer tests
+```
+
+## Usage
+
+Generate the index (requires Node.js 22 or later):
+
+```bash
+npm run index
+```
+
+Start the website at `http://localhost:8080` (stop it with Ctrl+C):
+
+```bash
+npm start
+```
+
+Run the tests:
+
+```bash
+npm test
+```
+
+To hide a repo, change its description or correct its technologies, edit `config.js`. To recognise a new technology, add it to `js/core/catalog.js`.

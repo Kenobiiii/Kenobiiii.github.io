@@ -1,0 +1,650 @@
+{
+ "version": 1,
+ "generated": "2026-12-25T20:38:38.897Z",
+ "projects": [
+  {
+   "id": "Kenobiiii/Stockholm",
+   "name": "Stockholm",
+   "url": "https://github.com/Kenobiiii/Stockholm",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2026-12-11T11:18:44Z",
+   "pushed": "2026-12-12T21:14:17Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "python",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "python",
+    "cryptography"
+   ],
+   "why": {
+    "python": "100 %",
+    "cryptography": "Stockholm.py"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/Reverse-me",
+   "name": "Reverse-me",
+   "url": "https://github.com/Kenobiiii/Reverse-me",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2026-12-10T08:56:49Z",
+   "pushed": "2026-12-10T22:23:53Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c"
+   ],
+   "why": {
+    "c": "100 %"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/ft_onion",
+   "name": "ft_onion",
+   "url": "https://github.com/Kenobiiii/ft_onion",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2026-12-09T08:54:28Z",
+   "pushed": "2026-12-09T16:30:09Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "html",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "html",
+    "docker",
+    "nginx",
+    "ssh",
+    "tor",
+    "linux"
+   ],
+   "why": {
+    "html": "100 %",
+    "docker": "Dockerfile",
+    "nginx": "nginx.conf",
+    "ssh": "sshd_config",
+    "tor": "torrc",
+    "linux": "Dockerfile"
+   },
+   "readme": "Página web estática publicada como servicio oculto de Tor, accesible mediante una dirección .onion, con nginx para servir la web y sshd para entrar por SSH en el puerto 4242. Todo corre en un único contenedor Docker. Proyecto de la Cybersecurity Piscine de 42."
+  },
+  {
+   "id": "Kenobiiii/ft_otp",
+   "name": "ft_otp",
+   "url": "https://github.com/Kenobiiii/ft_otp",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2026-12-03T11:24:03Z",
+   "pushed": "2026-12-04T09:34:16Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "python",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "python",
+    "make",
+    "cryptography"
+   ],
+   "why": {
+    "python": "100 %",
+    "make": "Makefile",
+    "cryptography": "requirements.txt"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/Arachnida",
+   "name": "Arachnida",
+   "url": "https://github.com/Kenobiiii/Arachnida",
+   "homepage": "",
+   "about": "Introductory project to web scraping and metadata",
+   "branch": "main",
+   "created": "2026-11-23T11:40:23Z",
+   "pushed": "2026-12-02T18:27:02Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "python",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "python",
+    "scraping",
+    "pillow"
+   ],
+   "why": {
+    "python": "100 %",
+    "scraping": "ex01/spider.py",
+    "pillow": "ex02/Scorpion.py"
+   },
+   "readme": "Proyecto de la piscina de ciberseguridad de 42 formado por dos programas en Python. spider recorre una web y descarga sus imágenes, siguiendo los enlaces hasta la profundidad que se le indique. scorpion lee imágenes locales y muestra los datos del archivo…"
+  },
+  {
+   "id": "Kenobiiii/Annona",
+   "name": "Annona",
+   "url": "https://github.com/Kenobiiii/Annona",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2026-11-19T11:34:15Z",
+   "pushed": "2026-11-24T17:55:37Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "python",
+     "share": 0.751
+    },
+    {
+     "id": "typescript",
+     "share": 0.248
+    }
+   ],
+   "techs": [
+    "python",
+    "typescript",
+    "github-actions",
+    "docker",
+    "pytest",
+    "compose",
+    "pillow",
+    "expo",
+    "react",
+    "react-native",
+    "jest",
+    "pydantic",
+    "scipy",
+    "alembic",
+    "fastapi",
+    "llm",
+    "mcp",
+    "sqlalchemy",
+    "sqlite",
+    "cicd",
+    "rest",
+    "sql"
+   ],
+   "why": {
+    "python": "75 %",
+    "typescript": "25 %",
+    "github-actions": ".github/workflows/ci.yml",
+    "docker": "Dockerfile",
+    "pytest": "conftest.py",
+    "compose": "docker-compose.yml",
+    "pillow": "pyproject.toml",
+    "expo": "app/package.json",
+    "react": "app/package.json",
+    "react-native": "app/package.json",
+    "jest": "app/package.json",
+    "pydantic": "core/pyproject.toml",
+    "scipy": "core/pyproject.toml",
+    "alembic": "server/pyproject.toml",
+    "fastapi": "server/pyproject.toml",
+    "llm": "server/pyproject.toml",
+    "mcp": "server/pyproject.toml",
+    "sqlalchemy": "server/pyproject.toml",
+    "sqlite": "Dockerfile",
+    "cicd": "← GitHub Actions",
+    "rest": "← FastAPI",
+    "sql": "← SQLAlchemy"
+   },
+   "readme": "An open-source, self-hosted weekly meal planner that starts from your budget, real supermarket prices and what you actually have at home — not from a recipe database."
+  },
+  {
+   "id": "Kenobiiii/Log-Agent",
+   "name": "Log-Agent",
+   "url": "https://github.com/Kenobiiii/Log-Agent",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2026-11-12T16:29:15Z",
+   "pushed": "2026-11-17T14:43:43Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "python",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "python",
+    "pytest",
+    "openai",
+    "llm"
+   ],
+   "why": {
+    "python": "100 %",
+    "pytest": "tests/conftest.py",
+    "openai": "requirements.txt",
+    "llm": "← OpenAI API"
+   },
+   "readme": "An LLM agent that analyzes SSH authentication logs (auth.log / syslog format) using the DeepSeek API with function calling."
+  },
+  {
+   "id": "Kenobiiii/ft_irc",
+   "name": "ft_irc",
+   "url": "https://github.com/Kenobiiii/ft_irc",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2025-11-07T11:43:25Z",
+   "pushed": "2026-03-02T11:57:44Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "cpp",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "cpp",
+    "make",
+    "sockets"
+   ],
+   "why": {
+    "cpp": "100 %",
+    "make": "Makefile",
+    "sockets": "include/Server.hpp"
+   },
+   "readme": "This project implements the core functionality of an IRC server, allowing multiple clients to connect, create channels, and communicate in real-time."
+  },
+  {
+   "id": "Kenobiiii/inception",
+   "name": "inception",
+   "url": "https://github.com/Kenobiiii/inception",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2025-11-24T09:18:33Z",
+   "pushed": "2026-02-09T08:41:47Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "shell",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "shell",
+    "make",
+    "compose",
+    "docker",
+    "nginx",
+    "mariadb",
+    "wordpress",
+    "linux",
+    "tls",
+    "php",
+    "sql"
+   ],
+   "why": {
+    "shell": "100 %",
+    "make": "Makefile",
+    "compose": "srcs/docker-compose.yml",
+    "docker": "srcs/requirements/mariadb/Dockerfile",
+    "nginx": "srcs/requirements/nginx/conf/nginx.conf",
+    "mariadb": "srcs/docker-compose.yml",
+    "wordpress": "srcs/docker-compose.yml",
+    "linux": "srcs/requirements/mariadb/Dockerfile",
+    "tls": "srcs/requirements/nginx/Dockerfile",
+    "php": "srcs/requirements/wordpress/Dockerfile",
+    "sql": "← MariaDB"
+   },
+   "readme": "This project involves setting up a multi-container architecture using docker-compose, where each service runs in a dedicated container built from scratch using a custom Dockerfile."
+  },
+  {
+   "id": "Kenobiiii/cpp",
+   "name": "cpp",
+   "url": "https://github.com/Kenobiiii/cpp",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2025-05-31T15:05:47Z",
+   "pushed": "2026-01-27T12:02:59Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "cpp",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "cpp",
+    "make"
+   ],
+   "why": {
+    "cpp": "100 %",
+    "make": "CPP00/ex00/Makefile"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/Cub3D",
+   "name": "Cub3D",
+   "url": "https://github.com/Kenobiiii/Cub3D",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2025-07-05T11:25:33Z",
+   "pushed": "2025-10-15T09:20:02Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 0.942
+    },
+    {
+     "id": "shell",
+     "share": 0.058
+    }
+   ],
+   "techs": [
+    "c",
+    "shell",
+    "mlx",
+    "make"
+   ],
+   "why": {
+    "c": "94 %",
+    "shell": "6 %",
+    "mlx": "MLX/CMakeLists.txt",
+    "make": "Makefile"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/Minishell",
+   "name": "Minishell",
+   "url": "https://github.com/Kenobiiii/Minishell",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2024-10-25T16:48:32Z",
+   "pushed": "2025-06-15T15:28:51Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 0.737
+    },
+    {
+     "id": "shell",
+     "share": 0.263
+    }
+   ],
+   "techs": [
+    "c",
+    "shell",
+    "make",
+    "processes"
+   ],
+   "why": {
+    "c": "74 %",
+    "shell": "26 %",
+    "make": "Makefile",
+    "processes": "src/minishell.h"
+   },
+   "readme": "El módulo de análisis sintáctico transforma la entrada del usuario en un Árbol Sintáctico Abstracto (AST) que representa la estructura del comando. Este proceso involucra varias etapas:"
+  },
+  {
+   "id": "Kenobiiii/Philosopher",
+   "name": "Philosopher",
+   "url": "https://github.com/Kenobiiii/Philosopher",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2024-10-02T16:00:09Z",
+   "pushed": "2024-10-17T10:43:32Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c",
+    "make",
+    "threads"
+   ],
+   "why": {
+    "c": "100 %",
+    "make": "Makefile",
+    "threads": "src/philo.h"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/Push_swap",
+   "name": "Push_swap",
+   "url": "https://github.com/Kenobiiii/Push_swap",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2024-05-24T17:23:15Z",
+   "pushed": "2024-09-19T12:06:15Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c",
+    "make"
+   ],
+   "why": {
+    "c": "100 %",
+    "make": "Makefile"
+   },
+   "readme": ""
+  },
+  {
+   "id": "Kenobiiii/Kenobiiii.github.io",
+   "name": "Kenobiiii.github.io",
+   "url": "https://github.com/Kenobiiii/Kenobiiii.github.io",
+   "homepage": "",
+   "about": "",
+   "branch": "main",
+   "created": "2024-06-06T11:10:00Z",
+   "pushed": "2024-06-06T11:12:29Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "css",
+     "share": 0.536
+    },
+    {
+     "id": "html",
+     "share": 0.464
+    }
+   ],
+   "techs": [
+    "css",
+    "html"
+   ],
+   "why": {
+    "css": "54 %",
+    "html": "46 %"
+   },
+   "readme": "Thanks for checking out this front-end coding challenge."
+  },
+  {
+   "id": "Kenobiiii/So_long",
+   "name": "So_long",
+   "url": "https://github.com/Kenobiiii/So_long",
+   "homepage": "",
+   "about": "",
+   "branch": "master",
+   "created": "2024-05-11T17:21:46Z",
+   "pushed": "2024-06-05T09:36:12Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c",
+    "mlx",
+    "make",
+    "processes"
+   ],
+   "why": {
+    "c": "100 %",
+    "mlx": "MLX42/CODE_OF_CONDUCT.md",
+    "make": "Makefile",
+    "processes": "src/so_long.h"
+   },
+   "readme": "Este proyecto consiste en crear un juego en 2D usando MLX."
+  },
+  {
+   "id": "Kenobiiii/Pipex",
+   "name": "Pipex",
+   "url": "https://github.com/Kenobiiii/Pipex",
+   "homepage": "",
+   "about": "",
+   "branch": "master",
+   "created": "2024-03-15T09:13:32Z",
+   "pushed": "2024-05-01T11:14:58Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c",
+    "make",
+    "processes"
+   ],
+   "why": {
+    "c": "100 %",
+    "make": "Makefile",
+    "processes": "src/pipex.h"
+   },
+   "readme": "Este proyecto consiste replicar el uso de la pipe (|)."
+  },
+  {
+   "id": "Kenobiiii/get_next_line",
+   "name": "get_next_line",
+   "url": "https://github.com/Kenobiiii/get_next_line",
+   "homepage": "",
+   "about": "",
+   "branch": "master",
+   "created": "2023-12-11T09:38:41Z",
+   "pushed": "2024-05-01T11:14:26Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c"
+   ],
+   "why": {
+    "c": "100 %"
+   },
+   "readme": "Este proyecto consiste en una función que lee la primera línea,"
+  },
+  {
+   "id": "Kenobiiii/printf",
+   "name": "printf",
+   "url": "https://github.com/Kenobiiii/printf",
+   "homepage": "",
+   "about": "",
+   "branch": "master",
+   "created": "2023-11-07T09:48:04Z",
+   "pushed": "2024-05-01T11:09:52Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c",
+    "make"
+   ],
+   "why": {
+    "c": "100 %",
+    "make": "Makefile"
+   },
+   "readme": "Este proyecto consiste en replicar la función printf en C."
+  },
+  {
+   "id": "Kenobiiii/libft",
+   "name": "libft",
+   "url": "https://github.com/Kenobiiii/libft",
+   "homepage": "",
+   "about": "",
+   "branch": "master",
+   "created": "2023-10-16T20:13:27Z",
+   "pushed": "2024-05-01T11:08:28Z",
+   "stars": 0,
+   "archived": false,
+   "langs": [
+    {
+     "id": "c",
+     "share": 1
+    }
+   ],
+   "techs": [
+    "c",
+    "make"
+   ],
+   "why": {
+    "c": "100 %",
+    "make": "Makefile"
+   },
+   "readme": "Este proyecto consiste en programar una librería en C."
+  }
+ ]
+}
