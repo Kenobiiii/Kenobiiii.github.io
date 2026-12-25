@@ -1,9 +1,14 @@
 // Dibuja el grafo solo con CPU: Canvas 2D, perspectiva calculada a mano y sin WebGL.
 // Solo se repinta cuando algo cambia; con la pestaña oculta el navegador pausa el bucle.
 
-import { backdrop, labelImage, labelIsFresh, paintNight, paintNode, renewLabels, theme } from './theme.js';
+import { START, freeBox, projector } from './core/camera.js';
+import { labelImage, labelIsFresh, paintNight, paintNode, prepareSky, renewLabels, skyFor, theme } from './theme.js';
 
-const FOCAL = 2.6; // distancia de la cámara, en radios de la escena
+// Niveles de detalle: el grafo baja de nivel hasta que cada fotograma cabe en su tiempo.
+// lite 1: al moverse solo van las etiquetas de proyectos. lite 2: ninguna. Al parar se completan.
+// lite 3: además, fondo liso y todas las líneas de proyecto a tecnología con la misma opacidad.
+const LEVELS = [{ q: 1, lite: 0 }, { q: 0.83, lite: 0 }, { q: 0.7, lite: 0 }, { q: 0.6, lite: 1 }, { q: 0.5, lite: 2 }, { q: 0.5, lite: 3 }];
+const BUDGET = 13; // ms por fotograma; deja margen hasta 20
 const FONT = `"${theme.font}", ui-sans-serif, system-ui, sans-serif`;
 const TAU = Math.PI * 2;
 
@@ -18,7 +23,7 @@ export class Graph {
     this.nodes = new Map();
     this.links = [];
     this.inset = { l: 0, r: 0, t: 0, b: 0 };
-    this.cam = { yaw: 0.4, pitch: 0.18, zoom: 1, x: 0, y: 0 };
+    this.cam = { ...START };
     this.solid = true; // true = 3D, false = plano
     this.depth = 1; // 1 = perspectiva completa, 0 = plano (se anima entre ambos)
     this.auto = false;
@@ -26,8 +31,9 @@ export class Graph {
     this.selected = null;
     this.hover = null;
     this.frames = 0;
-    this.quality = 1;
+    this.level = 0;
     this.costs = [];
+    this.cover = document.getElementById('first'); // el dibujo de prelude.js, si lo hay
     this.last = 0;
     this.#listen();
     this.resize();
@@ -54,11 +60,7 @@ export class Graph {
 
   /** Zona que no tapan los paneles. */
   get box() {
-    const m = this.w < 720 ? 14 : 36;
-    return {
-      w: Math.max(200, this.w - this.inset.l - this.inset.r - m * 2),
-      h: Math.max(200, this.h - this.inset.t - this.inset.b - m * 2),
-    };
+    return freeBox(this.w, this.h, this.inset);
   }
 
   setInset(inset) {
@@ -102,14 +104,13 @@ export class Graph {
     this.zone = zone;
     // La primera vez aparece ya colocado: así se ve antes.
     if (this.reduced || !this.placed) this.#settle();
-    if (!this.placed && this.nodes.size > 1) this.rush = true;
     this.placed = this.nodes.size > 1;
     this.touch();
   }
 
   fit() {
     Object.assign(this.cam, { zoom: 1, x: 0, y: 0 });
-    if (this.solid) Object.assign(this.cam, { yaw: 0.4, pitch: 0.18 });
+    if (this.solid) Object.assign(this.cam, { yaw: START.yaw, pitch: START.pitch });
     this.touch();
   }
 
@@ -146,29 +147,55 @@ export class Graph {
 
   /** Píxeles físicos por píxel de la página. En pantallas enormes se baja: a la CPU le cuesta cada uno. */
   #scale() {
-    return Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (this.w * this.h)))) * this.quality;
+    const full = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (this.w * this.h))));
+    return Math.max(0.7, full * LEVELS[this.level].q);
   }
 
-  /** Si el equipo va justo de forma sostenida, baja un poco la resolución, una sola vez. */
-  #watch(start) {
-    if (this.quality < 1) return;
-    this.ctx.getImageData(0, 0, 1, 1); // obliga a terminar el dibujo, para medirlo entero
-    this.costs.push(performance.now() - start);
-    if (this.costs.length < 7) return;
-    const cost = this.costs.sort((a, b) => a - b)[3];
+  /** Prepara el fondo a trozos y, al terminar, cambia a esa resolución y dibuja. */
+  async #prepare() {
+    if (this.preparing) return;
+    this.preparing = true;
+    await prepareSky(this.w, this.h, this.#scale());
+    this.preparing = false;
+    if (this.dpr !== this.#scale()) this.resize();
+    else this.touch();
+  }
+
+  #setLevel(level) {
+    this.level = level;
     this.costs = [];
-    if (cost < 13) return;
-    this.quality = Math.max(0.7, Math.min(0.85, Math.sqrt(9 / cost)));
-    // El fondo se prepara entre dos fotogramas para que el cambio no se note.
-    setTimeout(() => {
-      backdrop(this.w, this.h, this.#scale());
-      setTimeout(() => this.resize());
-    });
+    this.onLevel?.(LEVELS[level].lite > 0);
+    this.#prepare();
+  }
+
+  /** Mide fotogramas enteros. Si van justos de forma sostenida, baja de nivel. */
+  #watch(cost) {
+    if (this.preparing) return;
+    if (this.level === LEVELS.length - 1) return this.#reveal();
+    this.costs.push(cost);
+    if (this.costs.length < 7) return;
+    const middle = this.costs.sort((a, b) => a - b)[3];
+    this.costs = [];
+    if (middle > BUDGET) this.#setLevel(Math.min(LEVELS.length - 1, this.level + (middle > BUDGET * 1.6 ? 2 : 1)));
+    else this.#reveal();
+  }
+
+  /** Quita el primer dibujo. Hasta entonces el lienzo se prueba debajo, para que nadie vea los tirones del ajuste. */
+  #reveal() {
+    if (!this.cover || !this.frames) return;
+    this.cover.remove();
+    this.cover = null;
+    this.touch();
   }
 
   #frame(t) {
     this.raf = 0;
-    const spinning = this.auto && this.solid && !this.pointers?.size;
+    // El primer dibujo espera al fondo; mientras tanto se ve el de prelude.js.
+    if (!skyFor(this.w, this.h, this.dpr)) {
+      this.#prepare();
+      if (!this.frames) return;
+    }
+    const spinning = this.auto && !this.cover && this.solid && !this.pointers?.size;
     // Girando solo, 30 fps bastan y gastan la mitad.
     if (spinning && !this.moving && !this.dirty && t - this.last < 30) return this.#wake();
     const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016);
@@ -199,56 +226,34 @@ export class Graph {
     this.moving = moving;
 
     const start = performance.now();
-    this.#draw();
-    if (this.frames > 40 && this.frames % 2 === 0) this.#watch(start);
-    if (this.rush) {
-      // El primer fotograma sale sin etiquetas ni estrellas para que el grafo se vea cuanto antes.
-      this.rush = false;
-      setTimeout(() => {
-        backdrop(this.w, this.h, this.dpr);
-        this.stars = true;
-        this.touch();
-      }, 30);
+    this.#draw(start);
+    if (this.nodes.size > 1) this.frames++;
+    if (this.used) this.#reveal();
+    if (this.frames > 8 && (this.cover || this.frames % 2 === 0)) {
+      this.ctx.getImageData(0, 0, 1, 1); // obliga a terminar el dibujo, para medirlo entero
+      this.#watch(performance.now() - start);
     }
-    this.frames++;
-    if (moving || spinning || this.dirty) this.#wake();
+    if (moving || spinning || this.dirty || (this.cover && !this.preparing)) this.#wake();
   }
 
-  #projector() {
-    const { yaw, pitch, zoom, x, y } = this.cam;
-    const d = this.depth;
-    const cyaw = Math.cos(yaw * d);
-    const syaw = Math.sin(yaw * d);
-    const cp = Math.cos(pitch * d);
-    const sp = Math.sin(pitch * d);
-    const R = Math.min(this.box.w, this.box.h) * 0.5;
-    const ox = this.#cx() + x;
-    const oy = this.#cy() + y;
-    return (px, py, pz) => {
-      const x1 = px * cyaw + pz * syaw;
-      const z1 = pz * cyaw - px * syaw;
-      const y1 = py * cp - z1 * sp;
-      const z2 = z1 * cp + py * sp;
-      const s = FOCAL / Math.max(0.4, FOCAL + (z2 / R) * d);
-      return { sx: ox + x1 * s * zoom, sy: oy + y1 * s * zoom, s };
-    };
-  }
-
-  #draw() {
+  #draw(start) {
     const { ctx, w, h } = this;
-    const project = this.#projector();
+    const project = projector(w, h, this.inset, this.cam, this.depth);
     const { dpr } = this;
     ctx.globalAlpha = 1;
-    if (this.stars) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(backdrop(w, h, dpr), 0, 0);
-    }
+    const sky = skyFor(w, h, dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const plain = LEVELS[this.level].lite === 3;
+    if (plain) {
+      ctx.fillStyle = theme.bg;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    } else if (sky) ctx.drawImage(sky, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!this.stars) paintNight(ctx, w, h);
+    if (!sky && !plain) paintNight(ctx, w, h);
 
     if (this.zone) {
       const { zoom } = this.cam;
-      const o = project(0, 0, 0);
+      const o = project({}, 0, 0, 0);
       ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(${theme.accentRgb}, 0.06)`;
       ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.5)`;
@@ -268,7 +273,7 @@ export class Graph {
       }
     }
 
-    for (const n of this.nodes.values()) Object.assign(n, project(n.x, n.y, n.z));
+    for (const n of this.nodes.values()) project(n, n.x, n.y, n.z);
 
     const active = this.hover || this.selected;
     const near = new Set();
@@ -280,14 +285,16 @@ export class Graph {
     // Líneas: agrupadas por opacidad para hacer pocas llamadas a stroke().
     const buckets = new Map();
     for (const l of this.links) {
+      if (plain && l.kind === 'me' && !active) continue;
       const a = this.nodes.get(l.a);
       const b = this.nodes.get(l.b);
       const on = l.a === active || l.b === active;
       let alpha = Math.min(a.a, b.a) * (l.kind === 'me' ? 0.22 : this.zone !== null || a.hub || b.hub ? 0.6 : 0.42) * Math.min(1.3, ((a.s + b.s) / 2) ** 2);
       alpha *= dpr > 1 ? 1.15 : 0.8;
       if (active) alpha = on ? Math.max(alpha, 0.85 * Math.min(a.a, b.a)) : alpha * 0.45;
-      const level = Math.min(20, Math.round(alpha * 20));
+      let level = Math.min(20, Math.round(alpha * 20));
       if (level < 1) continue;
+      if (plain && !active && !this.zone) level = 8;
       const key = level + (l.dashed ? 100 : 0);
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(a, b);
@@ -311,7 +318,7 @@ export class Graph {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
-    const deadline = this.rush ? 0 : performance.now() + 1.5;
+    const deadline = performance.now() + 1.5;
     for (const n of order) {
       const r = (n.pr = (n.hub ? 7 : n.r) * 1.08 * n.s * Math.sqrt(this.cam.zoom));
       const dim = active && n.id !== active && !near.has(n.id) ? 0.5 : 1;
@@ -328,25 +335,41 @@ export class Graph {
         ctx.stroke();
       }
     }
-    if (!this.rush) this.#labels(order, active, near);
+    this.#labels(order, active, near, start);
     ctx.globalAlpha = 1;
   }
 
-  #labels(order, active, near) {
-    const { ctx } = this;
+  #labels(order, active, near, start) {
     const rank = (n) => (n.id === active ? 4 : near.has(n.id) ? 3 : n.hub || n.kind === 'me' ? 2.5 : n.kind === 'project' ? 2 : 1);
     const list = order
       .filter((n) => n.a > 0.3 && (n.showLabel || n.id === active || near.has(n.id)))
       .sort((a, b) => rank(b) - rank(a) || b.s - a.s);
-    const placed = [];
-    const { dpr } = this;
-    // Preparar una etiqueta cuesta: unas pocas por fotograma y las demás en los siguientes.
-    const deadline = performance.now() + 4;
+    this.pending = { list, i: 0, placed: [], active, near };
+    clearTimeout(this.rest);
+    cancelAnimationFrame(this.restFrame);
+    const { lite } = LEVELS[this.level];
+    if (!lite) return this.#write(performance.now() + 4, list.length);
+    // En equipos lentos, las que falten se añaden al parar, unas pocas por fotograma.
+    this.#write(start + BUDGET - 3, lite === 1 ? list.findIndex((n) => rank(n) < 2) : active ? 1 : 0, true);
+    const more = () => {
+      if (!this.#write(performance.now() + 7, list.length, true)) this.restFrame = requestAnimationFrame(more);
+    };
+    this.rest = setTimeout(() => (this.restFrame = requestAnimationFrame(more)), 140);
+  }
+
+  /** Escribe etiquetas hasta la número `end`. Con `strict` para al agotar el tiempo; devuelve si ha terminado. */
+  #write(deadline, end, strict) {
+    const { ctx, dpr, pending } = this;
+    const { list, placed, active, near } = pending;
+    if (end < 0) end = list.length;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    for (const n of list) {
+    for (; pending.i < end; pending.i++) {
+      if (strict && performance.now() > deadline) return false;
+      const n = list[pending.i];
       const strong = n.id === active || n.kind !== 'tech';
       const size = n.hub ? 15 : strong ? 12 : 11;
       const color = n.hub ? theme.accent : strong ? theme.ink : theme.soft;
+      // Preparar una etiqueta cuesta: unas pocas por fotograma y las demás en los siguientes.
       const label = labelImage(n.label, size, strong || n.hub ? 600 : 500, color, dpr, performance.now() > deadline);
       if (!labelIsFresh(label)) this.dirty = true;
       if (!label) continue;
@@ -360,6 +383,7 @@ export class Graph {
       ctx.globalAlpha = Math.min(1, n.a) * dim * Math.min(1, 0.35 + 0.65 * n.s);
       ctx.drawImage(image, Math.round((n.sx - width / 2 - 3) * dpr), Math.round((y - 2) * dpr));
     }
+    return true;
   }
 
   #hit(px, py) {
@@ -381,6 +405,11 @@ export class Graph {
     this.pointers = new Map();
     let moved = 0;
     let pinch = 0;
+    // Si alguien toca algo o cambia el tamaño, el lienzo sale ya, sin terminar la prueba.
+    if (this.cover) for (const type of ['pointerdown', 'wheel', 'keydown', 'resize']) addEventListener(type, () => {
+      this.used = true;
+      this.#reveal();
+    }, { capture: true, passive: true, once: true });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);

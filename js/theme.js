@@ -110,7 +110,7 @@ export function labelImage(text, size, weight, color, dpr, hurry) {
 export const renewLabels = () => age++;
 export const labelIsFresh = (l) => l?.age === age;
 
-/** Solo el degradado, sin estrellas: es lo que se ve en el primer dibujo. */
+/** Solo el degradado, sin estrellas. */
 export function paintNight(ctx, w, h) {
   const g = ctx.createLinearGradient(0, 0, w * 0.4, h);
   g.addColorStop(0, '#0b1230');
@@ -120,40 +120,47 @@ export function paintNight(ctx, w, h) {
   ctx.fillRect(0, 0, w, h);
 }
 
-function paintSky(ctx, w, h) {
-  paintNight(ctx, w, h);
+let sky = null;
+/** Fondo ya pintado a ese tamaño, o null si aún no está: lo prepara prepareSky(). */
+export const skyFor = (w, h, dpr) => (sky?.key === `${w}x${h}x${dpr}` ? sky.image : null);
+
+/** Pinta el fondo a trozos de pocos milisegundos para no bloquear la página. */
+export async function prepareSky(w, h, dpr) {
+  const [image, ctx] = canvas(Math.round(w * dpr), Math.round(h * dpr), { alpha: false });
+  const pause = () => new Promise((done) => setTimeout(done));
+  ctx.scale(dpr, dpr);
+  const strip = Math.max(40, Math.round(120_000 / w));
+  for (let y = 0; y < h; y += strip) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, y, w, strip);
+    ctx.clip();
+    paintNight(ctx, w, h);
+    ctx.restore();
+    ctx.getImageData(0, 0, 1, 1); // que se pinte ahora y no dentro de un fotograma
+    await pause();
+  }
+
   // Azar con semilla: el cielo es siempre el mismo.
   let seed = 7;
   const random = () => {
     seed = (Math.imul(seed ^ (seed >>> 15), 2246822519) + 0x6d2b79f5) | 0;
     return (seed >>> 0) / 4294967296;
   };
-  for (let i = 0; i < (w * h) / 1600; i++) {
-    // Dos de cada tres estrellas se juntan en una franja diagonal, como la Vía Láctea.
-    const t = random();
-    const spread = (random() + random() + random() - 1.5) * h * (i % 3 ? 0.42 : 1.2);
-    const bright = random() ** 6;
-    ctx.globalAlpha = 0.18 + bright * 0.75;
-    ctx.fillStyle = random() > 0.8 ? '#ffdcae' : '#c9d6ff';
-    const size = 0.6 + bright * 1.3;
-    ctx.fillRect(t * w, h * 0.8 - t * h * 0.6 + spread, size, size);
-  }
-}
-
-let sky = null;
-/** Fondo ya pintado al tamaño del lienzo; solo se rehace si cambia. */
-export function backdrop(w, h, dpr) {
-  const key = `${w}x${h}x${dpr}`;
-  if (sky?.key !== key) {
-    const [image, ctx] = canvas(Math.round(w * dpr), Math.round(h * dpr), { alpha: false });
-    if (sky?.w === w && sky.h === h) {
-      // Solo cambia la resolución: reducir el que ya hay es mucho más rápido.
-      ctx.drawImage(sky.image, 0, 0, image.width, image.height);
-    } else {
-      ctx.scale(dpr, dpr);
-      paintSky(ctx, w, h);
+  const total = (w * h) / 1600;
+  for (let i = 0; i < total; ) {
+    for (const end = i + 60; i < end && i < total; i++) {
+      // Dos de cada tres estrellas se juntan en una franja diagonal, como la Vía Láctea.
+      const t = random();
+      const spread = (random() + random() + random() - 1.5) * h * (i % 3 ? 0.42 : 1.2);
+      const bright = random() ** 6;
+      ctx.globalAlpha = 0.18 + bright * 0.75;
+      ctx.fillStyle = random() > 0.8 ? '#ffdcae' : '#c9d6ff';
+      const size = 0.6 + bright * 1.3;
+      ctx.fillRect(t * w, h * 0.8 - t * h * 0.6 + spread, size, size);
     }
-    sky = { key, w, h, image };
+    ctx.getImageData(0, 0, 1, 1);
+    await pause();
   }
-  return sky.image;
+  sky = { key: `${w}x${h}x${dpr}`, image };
 }

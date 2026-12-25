@@ -4,7 +4,7 @@ import { arrange, related } from './core/match.js';
 import { withOverrides } from './core/overrides.js';
 import { look } from './core/looks.js';
 import { countTechs, structure } from './core/structure.js';
-import { graph, positions, reduced, small } from './first.js';
+import { Graph } from './graph.js';
 import { date, lang, setLang, t } from './i18n.js';
 import { forceUnit, layout3d, layoutFlat, layoutMatch, layoutRadial } from './layouts.js';
 import { el, groupName, renderChips, renderList, renderProject, renderResults } from './ui.js';
@@ -25,8 +25,13 @@ const state = {
 let unit = {};
 let result = null;
 
-graph.onPick = pick;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = matchMedia('(max-width: 860px)');
+const graph = new Graph($('graph'), { onPick: pick, reduced });
 graph.loadFont();
+// En un equipo muy lento el grafo no gira solo; se puede activar igualmente.
+graph.onLevel = (lite) => lite && graph.auto && toggleAuto();
+globalThis.__graph = graph; // para medir desde la consola
 let offerDialog = null;
 const loadOffer = () =>
   (offerDialog ||= import('./offer.js').then(({ setupOffer }) =>
@@ -439,7 +444,9 @@ const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout
 if (index && !location.hash) {
   // Primero el grafo; los paneles, justo después.
   setProjects(index.projects, () => {
-    if (positions) unit[3] = positions;
+    // La publicación deja calculadas las posiciones de la vista 3D, en el orden de structure().
+    const ready = globalThis.__positions;
+    if (ready) unit[3] = new Map(graphData().nodes.map((n, i) => [n.id, ready[i]]));
     insets();
     layout();
   });

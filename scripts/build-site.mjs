@@ -33,20 +33,11 @@ const names = {
     });
   },
 };
-// first.js ya se ha ejecutado al principio de la página: main.js usa ese mismo grafo.
-const shared = {
-  name: 'primer-dibujo',
-  setup(b) {
-    b.onLoad({ filter: /js\/first\.js$/ }, () => ({ contents: 'export const { graph, positions, reduced, small } = globalThis.__first;' }));
-  },
-};
 // El resto espera a que el primer dibujo esté en pantalla.
 const afterPaint = 'if(!document.hidden)await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,300)});';
-const { outputFiles } = await build({ ...options, entryPoints: ['js/main.js'], write: false, external: ['./data.js', './offer.js'], plugins: [names, shared], banner: { js: afterPaint } });
-const { outputFiles: firstFiles } = await build({ ...options, format: 'iife', globalName: '__first', entryPoints: ['js/first.js'], write: false });
+const { outputFiles } = await build({ ...options, entryPoints: ['js/main.js'], write: false, external: ['./data.js', './offer.js'], plugins: [names], banner: { js: afterPaint } });
 // «</script» dentro del código cerraría la etiqueta antes de tiempo.
 const safe = (code) => code.trim().replace(/<\/script/gi, '<\\/script');
-const first = safe(firstFiles[0].text);
 const js = safe(outputFiles[0].text).replace('"./data.js"', '"./js/data.js"').replace('"./offer.js"', '"./js/offer.js"');
 const css = (await transform((await read('css/style.css')).replaceAll('../fonts/', 'fonts/'), { loader: 'css', minify: true })).code.trim();
 const index = JSON.parse(await read('data/projects.json'));
@@ -58,19 +49,23 @@ for (const p of index.projects) {
 const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 const data = json(index);
 
-// Datos del primer dibujo: cada nodo con su color, tamaño y posición ya calculados.
+// Primer dibujo: cada nodo con su color, tamaño y posición ya calculados.
 const projects = index.projects.map((p) => withOverrides(p, config));
 const { nodes, links } = structure(projects);
 const unit = forceUnit(nodes, links, 3);
 const at = new Map(nodes.map((n, i) => [n.id, i]));
 const round = (v) => Math.round(v * 1000) / 1000;
-const firstData = json({
+const colors = [...new Set(nodes.map((n) => look(n, countTechs(projects)).color))];
+const FIRST = JSON.stringify({
+  colors,
   nodes: nodes.map((n) => {
     const { color, r } = look(n, countTechs(projects));
-    return [n.id, n.kind, color, round(r), ...unit.get(n.id).map(round)];
+    return [colors.indexOf(color), n.kind === 'tech' ? 0 : 1, round(r), ...unit.get(n.id).map(round)];
   }),
   links: links.map((l) => [at.get(l.a), at.get(l.b), ...(l.kind === 'me' ? [1] : [])]),
 });
+const prelude = await build({ ...options, format: 'iife', entryPoints: ['js/prelude.js'], write: false, define: { FIRST } });
+const first = safe(prelude.outputFiles[0].text);
 
 let html = (await read('index.html')).replace(/\n\s+/g, '\n');
 const swap = (from, to) => {
@@ -83,9 +78,9 @@ const rule = (start) => {
   if (from < 0) throw new Error(`style.css ya no contiene: ${start}`);
   return css.slice(from, css.indexOf('}', from) + 1);
 };
-const critical = `:root{--bg:${css.match(/--bg:\s*([^;]+)/)[1]}}${rule('html,body{')}${rule('#graph{')}`;
+const critical = `:root{--bg:${css.match(/--bg:\s*([^;]+)/)[1]}}${rule('html,body{')}${rule('#graph{')}${rule('#first{')}`;
 swap('<link rel="stylesheet" href="css/style.css">', `<style>${critical}</style>`);
-swap('<canvas id="graph" role="img"></canvas>', `<canvas id="graph" role="img"></canvas><script id="first-data" type="application/json">${firstData}</script><script>${first}</script><style>${css}</style>`);
+swap('<canvas id="graph" role="img"></canvas>', `<canvas id="graph" role="img"></canvas><svg id="first" aria-hidden="true"></svg><script>${first}</script><style>${css}</style>`);
 swap('<link rel="modulepreload" href="js/graph.js">\n', '');
 swap('<script type="module" src="js/main.js"></script>', `<script id="index-data" type="application/json">${data}</script>\n<script type="module">${js}</script>`);
 // La política de seguridad solo admite este código y estos estilos exactos.

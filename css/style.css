@@ -18,9 +18,10 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-/* build-site.mjs pone estas dos reglas al principio de la página: es lo que necesita el primer dibujo. */
+/* build-site.mjs pone estas reglas al principio de la página: es lo que necesita el primer dibujo. */
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); }
 #graph { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; }
+#first { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke-width: 0; background: linear-gradient(160deg, #0b1230, #080d22 55%, #0d0c22); }
 #graph:active { cursor: grabbing; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; }
