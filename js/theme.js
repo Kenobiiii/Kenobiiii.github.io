@@ -110,14 +110,18 @@ export function labelImage(text, size, weight, color, dpr, hurry) {
 export const renewLabels = () => age++;
 export const labelIsFresh = (l) => l?.age === age;
 
-function paintSky(ctx, w, h) {
+/** Solo el degradado, sin estrellas: es lo que se ve en el primer dibujo. */
+export function paintNight(ctx, w, h) {
   const g = ctx.createLinearGradient(0, 0, w * 0.4, h);
   g.addColorStop(0, '#0b1230');
   g.addColorStop(0.55, '#080d22');
   g.addColorStop(1, '#0d0c22');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+}
 
+function paintSky(ctx, w, h) {
+  paintNight(ctx, w, h);
   // Azar con semilla: el cielo es siempre el mismo.
   let seed = 7;
   const random = () => {

@@ -6,7 +6,8 @@ import { build, transform } from 'esbuild';
 import { config } from '../config.js';
 import { catalog } from '../js/core/catalog.js';
 import { withOverrides } from '../js/core/overrides.js';
-import { structure } from '../js/core/structure.js';
+import { look } from '../js/core/looks.js';
+import { countTechs, structure } from '../js/core/structure.js';
 import { forceUnit } from '../js/layouts.js';
 
 const OUT = '_site';
@@ -32,9 +33,21 @@ const names = {
     });
   },
 };
-const { outputFiles } = await build({ ...options, entryPoints: ['js/main.js'], write: false, external: ['./data.js', './offer.js'], plugins: [names] });
+// first.js ya se ha ejecutado al principio de la página: main.js usa ese mismo grafo.
+const shared = {
+  name: 'primer-dibujo',
+  setup(b) {
+    b.onLoad({ filter: /js\/first\.js$/ }, () => ({ contents: 'export const { graph, positions, reduced, small } = globalThis.__first;' }));
+  },
+};
+// El resto espera a que el primer dibujo esté en pantalla.
+const afterPaint = 'if(!document.hidden)await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,300)});';
+const { outputFiles } = await build({ ...options, entryPoints: ['js/main.js'], write: false, external: ['./data.js', './offer.js'], plugins: [names, shared], banner: { js: afterPaint } });
+const { outputFiles: firstFiles } = await build({ ...options, format: 'iife', globalName: '__first', entryPoints: ['js/first.js'], write: false });
 // «</script» dentro del código cerraría la etiqueta antes de tiempo.
-const js = outputFiles[0].text.trim().replace('"./data.js"', '"./js/data.js"').replace('"./offer.js"', '"./js/offer.js"').replace(/<\/script/gi, '<\\/script');
+const safe = (code) => code.trim().replace(/<\/script/gi, '<\\/script');
+const first = safe(firstFiles[0].text);
+const js = safe(outputFiles[0].text).replace('"./data.js"', '"./js/data.js"').replace('"./offer.js"', '"./js/offer.js"');
 const css = (await transform((await read('css/style.css')).replaceAll('../fonts/', 'fonts/'), { loader: 'css', minify: true })).code.trim();
 const index = JSON.parse(await read('data/projects.json'));
 // Lo que no se ve al entrar llega después con data/projects.json.
@@ -42,21 +55,50 @@ for (const p of index.projects) {
   delete p.why;
   if (config.overrides[p.name]?.description) delete p.readme;
 }
-const { nodes, links } = structure(index.projects.map((p) => withOverrides(p, config)));
-index.positions = Object.fromEntries([...forceUnit(nodes, links, 3)].map(([id, xyz]) => [id, xyz.map((v) => Math.round(v * 1000) / 1000)]));
-const data = JSON.stringify(index).replace(/</g, '\\u003c');
+const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+const data = json(index);
+
+// Datos del primer dibujo: cada nodo con su color, tamaño y posición ya calculados.
+const projects = index.projects.map((p) => withOverrides(p, config));
+const { nodes, links } = structure(projects);
+const unit = forceUnit(nodes, links, 3);
+const at = new Map(nodes.map((n, i) => [n.id, i]));
+const round = (v) => Math.round(v * 1000) / 1000;
+const firstData = json({
+  nodes: nodes.map((n) => {
+    const { color, r } = look(n, countTechs(projects));
+    return [n.id, n.kind, color, round(r), ...unit.get(n.id).map(round)];
+  }),
+  links: links.map((l) => [at.get(l.a), at.get(l.b), ...(l.kind === 'me' ? [1] : [])]),
+});
 
 let html = (await read('index.html')).replace(/\n\s+/g, '\n');
 const swap = (from, to) => {
   if (!html.includes(from)) throw new Error(`index.html ya no contiene: ${from}`);
   html = html.replace(from, () => to);
 };
-swap('<link rel="stylesheet" href="css/style.css">', `<style>${css}</style>`);
+// Orden de llegada: lo justo para dibujar el grafo, después los estilos y los paneles, y al final el resto.
+const rule = (start) => {
+  const from = css.indexOf(start);
+  if (from < 0) throw new Error(`style.css ya no contiene: ${start}`);
+  return css.slice(from, css.indexOf('}', from) + 1);
+};
+const critical = `:root{--bg:${css.match(/--bg:\s*([^;]+)/)[1]}}${rule('html,body{')}${rule('#graph{')}`;
+swap('<link rel="stylesheet" href="css/style.css">', `<style>${critical}</style>`);
+swap('<canvas id="graph" role="img"></canvas>', `<canvas id="graph" role="img"></canvas><script id="first-data" type="application/json">${firstData}</script><script>${first}</script><style>${css}</style>`);
 swap('<link rel="modulepreload" href="js/graph.js">\n', '');
 swap('<script type="module" src="js/main.js"></script>', `<script id="index-data" type="application/json">${data}</script>\n<script type="module">${js}</script>`);
 // La política de seguridad solo admite este código y estos estilos exactos.
-swap("default-src 'self';", `default-src 'self'; script-src 'self' ${hash(js)}; style-src 'self' ${hash(css)};`);
+swap("default-src 'self';", `default-src 'self'; script-src 'self' ${hash(first)} ${hash(js)}; style-src 'self' ${hash(critical)} ${hash(css)};`);
 
-await writeFile(`${OUT}/index.html`, html);
 for (const dir of ['data', 'fonts', 'vendor']) await cp(dir, `${OUT}/${dir}`, { recursive: true });
+
+// La versión cambia con el contenido: así el navegador sabe cuándo renovar su copia.
+const extra = ['js/data.js', 'js/offer.js', 'data/projects.json', 'fonts/jost.woff2'];
+const sum = createHash('sha256').update(html).update(await read('js/sw.js'));
+for (const file of extra) sum.update(await readFile(`${OUT}/${file}`));
+const version = sum.digest('hex').slice(0, 12);
+swap('<html lang="es">', `<html lang="es" data-version="${version}">`);
+await writeFile(`${OUT}/index.html`, html);
+await writeFile(`${OUT}/sw.js`, `const VERSION = '${version}';\nconst FILES = ${JSON.stringify(['./', ...extra])};\n${await read('js/sw.js')}`);
 console.log(`${OUT}/index.html: ${Math.round(Buffer.byteLength(html) / 1024)} KB`);

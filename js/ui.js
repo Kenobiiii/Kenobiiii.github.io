@@ -1,16 +1,8 @@
 // Panel derecho y chips. Todo con textContent: los datos vienen de GitHub y no se tratan como HTML.
+import { COLORS, projectColor } from './core/looks.js';
 import { byId, techName } from './core/catalog.js';
 import { matchProject } from './core/match.js';
 import { date, lang, t } from './i18n.js';
-
-export const COLORS = {
-  c: '#7aa2f7', cpp: '#f7768e', python: '#ffd166', typescript: '#4cc2ff', javascript: '#f4e04d', shell: '#9ece6a',
-  html: '#ff8f5a', css: '#b48cff', rust: '#e0956b', go: '#5ad7e6', php: '#a5a3f0', java: '#e8a14f',
-};
-export const CAT_COLORS = {
-  lang: '#8fb4c4', web: '#38bdf8', mobile: '#c084fc', data: '#f472b6', infra: '#34d399', ai: '#fbbf24', lib: '#94a3b8', tool: '#7c8b99', concept: '#e2a3a3',
-};
-export const projectColor = (p) => COLORS[p.langs[0]?.id] || '#c5d3d8';
 
 export function el(tag, props = {}, ...children) {
   const { data, ...rest } = props;

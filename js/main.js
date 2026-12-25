@@ -2,15 +2,14 @@ import { config } from '../config.js';
 import { byId, techName } from './core/catalog.js';
 import { arrange, related } from './core/match.js';
 import { withOverrides } from './core/overrides.js';
+import { look } from './core/looks.js';
 import { countTechs, structure } from './core/structure.js';
-import { Graph } from './graph.js';
+import { graph, positions, reduced, small } from './first.js';
 import { date, lang, setLang, t } from './i18n.js';
 import { forceUnit, layout3d, layoutFlat, layoutMatch, layoutRadial } from './layouts.js';
-import { CAT_COLORS, el, groupName, projectColor, renderChips, renderList, renderProject, renderResults } from './ui.js';
+import { el, groupName, renderChips, renderList, renderProject, renderResults } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = matchMedia('(max-width: 860px)');
 
 const state = {
   projects: [],
@@ -26,7 +25,8 @@ const state = {
 let unit = {};
 let result = null;
 
-const graph = new Graph($('graph'), { onPick: pick, reduced });
+graph.onPick = pick;
+graph.loadFont();
 let offerDialog = null;
 const loadOffer = () =>
   (offerDialog ||= import('./offer.js').then(({ setupOffer }) =>
@@ -36,7 +36,6 @@ const loadOffer = () =>
     throw e;
   }));
 const openOffer = () => loadOffer().then((o) => o.open());
-globalThis.__graph = graph; // para medir desde la consola
 
 // ---------- datos ----------
 
@@ -64,12 +63,8 @@ function setProjects(list, draw = render) {
 
 function graphData() {
   const { nodes, links } = structure(state.projects, new Set([...state.counts.keys(), ...state.wanted]));
-  const looks = {
-    me: () => ({ label: 'Pablo', color: '#ffffff', r: 6.5 }),
-    project: ({ project }) => ({ label: project.name, color: projectColor(project), r: 5.5 }),
-    tech: ({ tech }) => ({ label: techName(tech, lang), color: CAT_COLORS[byId.get(tech).cat], r: 2.6 + Math.min(2.4, Math.sqrt(state.counts.get(tech) || 0) * 0.6) }),
-  };
-  return { nodes: nodes.map((n) => ({ id: n.id, kind: n.kind, ...looks[n.kind](n) })), links };
+  const label = (n) => (n.kind === 'me' ? 'Pablo' : n.kind === 'project' ? n.project.name : techName(n.tech, lang));
+  return { nodes: nodes.map((n) => ({ id: n.id, kind: n.kind, label: label(n), ...look(n, state.counts) })), links };
 }
 
 // ---------- colocación ----------
@@ -444,8 +439,7 @@ const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout
 if (index && !location.hash) {
   // Primero el grafo; los paneles, justo después.
   setProjects(index.projects, () => {
-    // La Action deja calculadas las posiciones de la vista 3D.
-    if (index.positions) unit[3] = new Map(Object.entries(index.positions));
+    if (positions) unit[3] = positions;
     insets();
     layout();
   });
@@ -467,3 +461,6 @@ try {
   state.status = index ? ['st_old', date(index.generated)] : ['st_none'];
   render();
 }
+
+// Solo en la web publicada: guarda una copia para que las siguientes visitas no esperen a la red.
+if (document.documentElement.dataset.version) navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

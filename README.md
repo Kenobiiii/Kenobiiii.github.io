@@ -40,7 +40,9 @@ El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en mem
 
 **Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar los nuevos y el resto queda para los siguientes. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2. Si aun así un equipo va justo, el lienzo baja su resolución una sola vez.
 
-**Primera descarga mínima.** Al publicar, `scripts/build-site.mjs` mete en `index.html` solo lo necesario para pintar el grafo, con las posiciones de la vista 3D ya calculadas. Lo que consulta GitHub y lo que analiza ofertas se descarga después.
+**Primer dibujo antes que el resto.** Al publicar, `scripts/build-site.mjs` pone al principio de `index.html` el código de `js/first.js` y las posiciones de la vista 3D ya calculadas. El navegador dibuja el grafo con los primeros 8 KB, mientras llegan los paneles. Lo que consulta GitHub y lo que analiza ofertas se descarga después.
+
+**Copia en el navegador.** Un service worker (`js/sw.js`) guarda la web, así que las siguientes visitas no esperan a la red. Cada publicación cambia la versión: el navegador descarga la copia nueva en segundo plano y la enseña en la visita siguiente.
 
 **Límite de peticiones.** La API de GitHub permite 60 peticiones por hora sin identificarse. Comparar la fecha del último push evita volver a analizar lo que no ha cambiado, y una visita normal gasta una sola petición.
 
@@ -135,7 +137,9 @@ The canvas is created with `willReadFrequently`, which asks the browser to draw 
 
 **Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new ones and leaves the rest for the following frames. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2. If a device still struggles, the canvas lowers its resolution once.
 
-**Minimal first download.** When publishing, `scripts/build-site.mjs` puts in `index.html` only what is needed to draw the graph, with the positions of the 3D view already computed. The code that queries GitHub and the code that analyses job offers are downloaded afterwards.
+**First drawing before everything else.** When publishing, `scripts/build-site.mjs` puts the code of `js/first.js` and the precomputed positions of the 3D view at the start of `index.html`. The browser draws the graph with the first 8 KB, while the panels are still arriving. The code that queries GitHub and the code that analyses job offers are downloaded afterwards.
+
+**Copy in the browser.** A service worker (`js/sw.js`) stores the website, so later visits do not wait for the network. Each deployment changes the version: the browser downloads the new copy in the background and shows it on the next visit.
 
 **Rate limiting.** The GitHub API allows 60 requests per hour without authentication. Comparing the date of the last push avoids analysing again what has not changed, so a normal visit uses a single request.
 

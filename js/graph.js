@@ -1,7 +1,7 @@
 // Dibuja el grafo solo con CPU: Canvas 2D, perspectiva calculada a mano y sin WebGL.
 // Solo se repinta cuando algo cambia; con la pestaña oculta el navegador pausa el bucle.
 
-import { backdrop, labelImage, labelIsFresh, paintNode, renewLabels, theme } from './theme.js';
+import { backdrop, labelImage, labelIsFresh, paintNight, paintNode, renewLabels, theme } from './theme.js';
 
 const FOCAL = 2.6; // distancia de la cámara, en radios de la escena
 const FONT = `"${theme.font}", ui-sans-serif, system-ui, sans-serif`;
@@ -30,12 +30,15 @@ export class Graph {
     this.costs = [];
     this.last = 0;
     this.#listen();
-    // La letra propia llega después: se vuelve a medir y pintar.
+    this.resize();
+  }
+
+  /** La letra propia llega después: se vuelve a medir y pintar. */
+  loadFont() {
     document.fonts.load(`600 12px ${FONT}`).then(() => {
       renewLabels();
       this.touch();
     });
-    this.resize();
   }
 
   resize() {
@@ -199,9 +202,13 @@ export class Graph {
     this.#draw();
     if (this.frames > 10 && this.frames % 2 === 0) this.#watch(start);
     if (this.rush) {
-      // El primer fotograma sale sin etiquetas para que el grafo se vea cuanto antes.
+      // El primer fotograma sale sin etiquetas ni estrellas para que el grafo se vea cuanto antes.
       this.rush = false;
-      this.dirty = true;
+      setTimeout(() => {
+        backdrop(this.w, this.h, this.dpr);
+        this.stars = true;
+        this.touch();
+      }, 30);
     }
     this.frames++;
     if (moving || spinning || this.dirty) this.#wake();
@@ -231,10 +238,13 @@ export class Graph {
     const { ctx, w, h } = this;
     const project = this.#projector();
     const { dpr } = this;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.drawImage(backdrop(w, h, dpr), 0, 0);
+    if (this.stars) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(backdrop(w, h, dpr), 0, 0);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!this.stars) paintNight(ctx, w, h);
 
     if (this.zone) {
       const { zoom } = this.cam;
