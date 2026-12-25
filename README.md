@@ -40,7 +40,7 @@ El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en mem
 
 **Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar los nuevos y el resto queda para los siguientes. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2.
 
-**Niveles de detalle.** El grafo mide lo que tarda cada fotograma. Si un equipo va justo, baja la resolución y, en los más lentos, quita etiquetas mientras se mueve y las completa al parar.
+**Niveles de detalle.** El grafo mide lo que tarda cada fotograma. Si un equipo va justo, baja la resolución y, en los más lentos, quita etiquetas mientras se mueve y las completa al parar. Cuando vuelve a sobrar tiempo, recupera la nitidez.
 
 **Primer dibujo antes que el resto.** Al publicar, `scripts/build-site.mjs` pone al principio de `index.html` el código de `js/prelude.js` y las posiciones de la vista 3D ya calculadas. Con los primeros 3 KB el navegador ya muestra el grafo en SVG. El lienzo se prueba debajo y lo sustituye cuando va fluido. Lo que consulta GitHub y lo que analiza ofertas se descarga después.
 
@@ -139,7 +139,7 @@ The canvas is created with `willReadFrequently`, which asks the browser to draw 
 
 **Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new ones and leaves the rest for the following frames. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2.
 
-**Levels of detail.** The graph measures how long each frame takes. If a device struggles, it lowers the resolution and, on the slowest ones, hides labels while moving and completes them when it stops.
+**Levels of detail.** The graph measures how long each frame takes. If a device struggles, it lowers the resolution and, on the slowest ones, hides labels while moving and completes them when it stops. When there is time to spare again, it gets its sharpness back.
 
 **First drawing before everything else.** When publishing, `scripts/build-site.mjs` puts the code of `js/prelude.js` and the precomputed positions of the 3D view at the start of `index.html`. With the first 3 KB the browser already shows the graph as SVG. The canvas is tested underneath and replaces it once it runs smoothly. The code that queries GitHub and the code that analyses job offers are downloaded afterwards.
 

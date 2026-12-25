@@ -12,6 +12,12 @@ const BUDGET = 13; // ms por fotograma; deja margen hasta 20
 const FONT = `"${theme.font}", ui-sans-serif, system-ui, sans-serif`;
 const TAU = Math.PI * 2;
 
+/** Texto, tamaño, grosor y color de la etiqueta de un nodo. */
+function labelStyle(n, active) {
+  if (n.hub) return [n.label, 15, 600, theme.accent];
+  return active || n.kind !== 'tech' ? [n.label, 12, 600, theme.ink] : [n.label, 11, 500, theme.soft];
+}
+
 export class Graph {
   constructor(canvas, { onPick, onHover, reduced }) {
     this.canvas = canvas;
@@ -32,6 +38,10 @@ export class Graph {
     this.hover = null;
     this.frames = 0;
     this.level = 0;
+    this.wait = 3000; // ms sin volver a subir de nivel; se duplica cada vez que hay que bajar
+    this.retry = 0;
+    this.bad = 0;
+    this.good = 0;
     this.costs = [];
     this.cover = document.getElementById('first'); // el dibujo de prelude.js, si lo hay
     this.last = 0;
@@ -146,9 +156,9 @@ export class Graph {
   }
 
   /** Píxeles físicos por píxel de la página. En pantallas enormes se baja: a la CPU le cuesta cada uno. */
-  #scale() {
+  #scale(level = this.level) {
     const full = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (this.w * this.h))));
-    return Math.max(0.7, full * LEVELS[this.level].q);
+    return Math.max(0.7, full * LEVELS[level].q);
   }
 
   /** Prepara el fondo a trozos y, al terminar, cambia a esa resolución y dibuja. */
@@ -168,16 +178,35 @@ export class Graph {
     this.#prepare();
   }
 
-  /** Mide fotogramas enteros. Si van justos de forma sostenida, baja de nivel. */
+  /**
+   * Mide fotogramas enteros, de siete en siete. Baja de nivel si van justos y vuelve a subir si sobra tiempo.
+   * Durante el arranque el navegador está ocupado con más cosas: ahí hacen falta dos medidas malas seguidas.
+   */
   #watch(cost) {
     if (this.preparing) return;
-    if (this.level === LEVELS.length - 1) return this.#reveal();
     this.costs.push(cost);
     if (this.costs.length < 7) return;
     const middle = this.costs.sort((a, b) => a - b)[3];
     this.costs = [];
-    if (middle > BUDGET) this.#setLevel(Math.min(LEVELS.length - 1, this.level + (middle > BUDGET * 1.6 ? 2 : 1)));
-    else this.#reveal();
+    const last = LEVELS.length - 1;
+    if (middle > BUDGET && this.level < last) {
+      this.good = 0;
+      if (this.cover && middle < BUDGET * 2.5 && ++this.bad < 2) return;
+      this.bad = 0;
+      // Cada bajada, salvo las del arranque, alarga la espera para volver a subir: así no sube y baja sin parar.
+      if (!this.cover) this.wait = Math.min(120_000, this.wait * 2);
+      this.retry = performance.now() + this.wait;
+      return this.#setLevel(middle > BUDGET * 3 ? last : Math.min(last, this.level + (middle > BUDGET * 1.6 ? 2 : 1)));
+    }
+    this.bad = 0;
+    this.#reveal();
+    // Lo que costaría el nivel de arriba, si todo dependiera de los píxeles. Con más etiquetas, bastante más.
+    const [now, next] = [LEVELS[this.level], LEVELS[this.level - 1]];
+    const up = next && performance.now() > this.retry && middle * (this.#scale(this.level - 1) / this.#scale()) ** 2 * (next.lite < now.lite ? 1.25 : 1);
+    this.good = up && up < BUDGET - 2 ? this.good + 1 : 0;
+    if (this.good < 3) return;
+    this.good = 0;
+    this.#setLevel(this.level - 1);
   }
 
   /** Quita el primer dibujo. Hasta entonces el lienzo se prueba debajo, para que nadie vea los tirones del ajuste. */
@@ -228,7 +257,8 @@ export class Graph {
     const start = performance.now();
     this.#draw(start);
     if (this.nodes.size > 1) this.frames++;
-    if (this.used) this.#reveal();
+    // La prueba bajo el primer dibujo dura como mucho cuatro segundos.
+    if (this.used || t > 4000) this.#reveal();
     if (this.frames > 8 && (this.cover || this.frames % 2 === 0)) {
       this.ctx.getImageData(0, 0, 1, 1); // obliga a terminar el dibujo, para medirlo entero
       this.#watch(performance.now() - start);
@@ -366,11 +396,10 @@ export class Graph {
     for (; pending.i < end; pending.i++) {
       if (strict && performance.now() > deadline) return false;
       const n = list[pending.i];
-      const strong = n.id === active || n.kind !== 'tech';
-      const size = n.hub ? 15 : strong ? 12 : 11;
-      const color = n.hub ? theme.accent : strong ? theme.ink : theme.soft;
+      const style = labelStyle(n, n.id === active);
+      const size = style[1];
       // Preparar una etiqueta cuesta: unas pocas por fotograma y las demás en los siguientes.
-      const label = labelImage(n.label, size, strong || n.hub ? 600 : 500, color, dpr, performance.now() > deadline);
+      const label = labelImage(...style, dpr, performance.now() > deadline);
       if (!labelIsFresh(label)) this.dirty = true;
       if (!label) continue;
       const { image, width } = label;

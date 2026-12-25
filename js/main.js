@@ -30,7 +30,12 @@ const small = matchMedia('(max-width: 860px)');
 const graph = new Graph($('graph'), { onPick: pick, reduced });
 graph.loadFont();
 // En un equipo muy lento el grafo no gira solo; se puede activar igualmente.
-graph.onLevel = (lite) => lite && graph.auto && toggleAuto();
+let stopped = false;
+graph.onLevel = (lite) => {
+  if (lite ? !graph.auto : !stopped) return;
+  toggleAuto();
+  stopped = lite;
+};
 globalThis.__graph = graph; // para medir desde la consola
 let offerDialog = null;
 const loadOffer = () =>
@@ -304,6 +309,7 @@ function toggleList() {
 }
 
 function toggleAuto() {
+  stopped = false;
   graph.setAuto(!graph.auto);
   $('auto').setAttribute('aria-pressed', String(graph.auto));
 }
