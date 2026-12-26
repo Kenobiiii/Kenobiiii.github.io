@@ -64,8 +64,8 @@ export function paintNode(ctx, n, r, dpr, hurry) {
     ctx.stroke();
     return;
   }
-  // Tamaños en escalones del 8 %, para reutilizar los mismos halos mientras el grafo gira o se acerca.
-  const d = Math.round(1.08 ** Math.round(Math.log(Math.max(2, r * dpr * (n.kind === 'tech' && !n.hub ? 5.2 : 8.4))) / Math.log(1.08)));
+  // Tamaños en escalones del 25 %: con más, el primer zoom tenía que crear muchos halos a la vez y daba tirones.
+  const d = Math.round(1.25 ** Math.round(Math.log(Math.max(2, r * dpr * (n.kind === 'tech' && !n.hub ? 5.2 : 8.4))) / Math.log(1.25)));
   const x = Math.round(n.sx * dpr - d / 2);
   const y = Math.round(n.sy * dpr - d / 2);
   // Con prisa se escala el original sobre la marcha y el exacto se prepara en otro fotograma.
