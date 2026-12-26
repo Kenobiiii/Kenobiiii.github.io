@@ -42,7 +42,7 @@ El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en mem
 
 **Niveles de detalle.** El grafo mide lo que tarda cada fotograma. Si un equipo va justo, baja la resolución y, en los más lentos, quita etiquetas mientras se mueve y las completa al parar. Cuando vuelve a sobrar tiempo, recupera la nitidez.
 
-**Primer dibujo antes que el resto.** Al publicar, `scripts/build-site.mjs` pone al principio de `index.html` el código de `js/prelude.js` y las posiciones de la vista 3D ya calculadas. Con los primeros 3 KB el navegador ya muestra el grafo en SVG. El lienzo se prueba debajo y lo sustituye cuando va fluido. Lo que consulta GitHub y lo que analiza ofertas se descarga después.
+**Primer dibujo antes que el resto.** Al publicar, `scripts/build-site.mjs` pone al principio de `index.html` el código de `js/prelude.js` y las posiciones de la vista 3D ya calculadas. Con los primeros 5 KB el navegador ya muestra el grafo en SVG, con su fondo y sus nombres. El lienzo se prueba debajo y lo sustituye cuando va fluido. Lo que consulta GitHub y lo que analiza ofertas se descarga después.
 
 **Copia en el navegador.** Un service worker (`js/sw.js`) guarda la web, así que las siguientes visitas no esperan a la red. Cada publicación cambia la versión: el navegador descarga la copia nueva en segundo plano y la enseña en la visita siguiente.
 
@@ -141,7 +141,7 @@ The canvas is created with `willReadFrequently`, which asks the browser to draw 
 
 **Levels of detail.** The graph measures how long each frame takes. If a device struggles, it lowers the resolution and, on the slowest ones, hides labels while moving and completes them when it stops. When there is time to spare again, it gets its sharpness back.
 
-**First drawing before everything else.** When publishing, `scripts/build-site.mjs` puts the code of `js/prelude.js` and the precomputed positions of the 3D view at the start of `index.html`. With the first 3 KB the browser already shows the graph as SVG. The canvas is tested underneath and replaces it once it runs smoothly. The code that queries GitHub and the code that analyses job offers are downloaded afterwards.
+**First drawing before everything else.** When publishing, `scripts/build-site.mjs` puts the code of `js/prelude.js` and the precomputed positions of the 3D view at the start of `index.html`. With the first 5 KB the browser already shows the graph as SVG, with its background and names. The canvas is tested underneath and replaces it once it runs smoothly. The code that queries GitHub and the code that analyses job offers are downloaded afterwards.
 
 **Copy in the browser.** A service worker (`js/sw.js`) stores the website, so later visits do not wait for the network. Each deployment changes the version: the browser downloads the new copy in the background and shows it on the next visit.
 

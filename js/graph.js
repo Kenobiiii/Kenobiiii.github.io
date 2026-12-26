@@ -2,7 +2,7 @@
 // Solo se repinta cuando algo cambia; con la pestaña oculta el navegador pausa el bucle.
 
 import { START, freeBox, projector } from './core/camera.js';
-import { labelImage, labelIsFresh, paintNight, paintNode, prepareSky, renewLabels, skyFor, theme } from './theme.js';
+import { labelImage, labelIsFresh, lastSky, paintNode, prepareSky, renewLabels, skyFor, theme, whenHalosReady } from './theme.js';
 
 // Niveles de detalle: el grafo baja de nivel hasta que cada fotograma cabe en su tiempo.
 // lite 1: al moverse solo van las etiquetas de proyectos. lite 2: ninguna. Al parar se completan.
@@ -38,13 +38,14 @@ export class Graph {
     this.hover = null;
     this.frames = 0;
     this.level = 0;
-    this.wait = 3000; // ms sin volver a subir de nivel; se duplica cada vez que hay que bajar
+    this.wait = 3000; // ms sin volver a subir de nivel; crece cada vez que hay que bajar
     this.retry = 0;
     this.bad = 0;
     this.good = 0;
     this.costs = [];
     this.cover = document.getElementById('first'); // el dibujo de prelude.js, si lo hay
     this.last = 0;
+    whenHalosReady(() => this.touch());
     this.#listen();
     this.resize();
   }
@@ -53,6 +54,7 @@ export class Graph {
   loadFont() {
     document.fonts.load(`600 12px ${FONT}`).then(() => {
       renewLabels();
+      this.font = true;
       this.touch();
     });
   }
@@ -84,7 +86,7 @@ export class Graph {
     this.nodes = new Map(
       nodes.map((n) => {
         const o = old.get(n.id);
-        return [n.id, { x: 0, y: 0, z: 0, a: 0, tx: 0, ty: 0, tz: 0, ta: 1, ...(o && { x: o.x, y: o.y, z: o.z, a: o.a, tx: o.tx, ty: o.ty, tz: o.tz, ta: o.ta }), ...n }];
+        return [n.id, { x: 0, y: 0, z: 0, a: 0, tx: 0, ty: 0, tz: 0, ta: 1, ...(o && { x: o.x, y: o.y, z: o.z, a: o.a, tx: o.tx, ty: o.ty, tz: o.tz, ta: o.ta, shown: o.shown, ink: o.ink }), ...n }];
       }),
     );
     this.links = links.filter((l) => this.nodes.has(l.a) && this.nodes.has(l.b));
@@ -185,6 +187,8 @@ export class Graph {
   #watch(cost) {
     if (this.preparing) return;
     this.costs.push(cost);
+    // Un equipo rápido no necesita más prueba: cuanto antes se mueva, mejor.
+    if (this.cover && this.costs.length === 3 && Math.max(...this.costs) < BUDGET * 0.8) this.passed = true;
     if (this.costs.length < 7) return;
     const middle = this.costs.sort((a, b) => a - b)[3];
     this.costs = [];
@@ -194,12 +198,12 @@ export class Graph {
       if (this.cover && middle < BUDGET * 2.5 && ++this.bad < 2) return;
       this.bad = 0;
       // Cada bajada, salvo las del arranque, alarga la espera para volver a subir: así no sube y baja sin parar.
-      if (!this.cover) this.wait = Math.min(120_000, this.wait * 2);
+      if (!this.cover) this.wait = Math.min(300_000, Math.max(15_000, this.wait * 3));
       this.retry = performance.now() + this.wait;
       return this.#setLevel(middle > BUDGET * 3 ? last : Math.min(last, this.level + (middle > BUDGET * 1.6 ? 2 : 1)));
     }
     this.bad = 0;
-    this.#reveal();
+    this.passed = true;
     // Lo que costaría el nivel de arriba, si todo dependiera de los píxeles. Con más etiquetas, bastante más.
     const [now, next] = [LEVELS[this.level], LEVELS[this.level - 1]];
     const up = next && performance.now() > this.retry && middle * (this.#scale(this.level - 1) / this.#scale()) ** 2 * (next.lite < now.lite ? 1.25 : 1);
@@ -230,6 +234,8 @@ export class Graph {
     const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016);
     this.last = t;
     this.dirty = false;
+    this.stale = false;
+    this.fade = dt * 5;
     if (spinning) this.cam.yaw += dt * 0.16;
 
     const k = 1 - Math.exp(-dt * 7);
@@ -257,12 +263,12 @@ export class Graph {
     const start = performance.now();
     this.#draw(start);
     if (this.nodes.size > 1) this.frames++;
-    // La prueba bajo el primer dibujo dura como mucho cuatro segundos.
-    if (this.used || t > 4000) this.#reveal();
-    if (this.frames > 8 && (this.cover || this.frames % 2 === 0)) {
+    if (this.frames > (this.cover ? 3 : 8) && (this.cover || this.frames % 2 === 0)) {
       this.ctx.getImageData(0, 0, 1, 1); // obliga a terminar el dibujo, para medirlo entero
       this.#watch(performance.now() - start);
     }
+    // Sale cuando va fluido y con todos los nombres en su letra. La prueba dura como mucho cuatro segundos.
+    if (this.used || t > 4000 || (this.passed && !this.stale && (this.font || t > 1500))) this.#reveal();
     if (moving || spinning || this.dirty || (this.cover && !this.preparing)) this.#wake();
   }
 
@@ -278,8 +284,8 @@ export class Graph {
       ctx.fillStyle = theme.bg;
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     } else if (sky) ctx.drawImage(sky, 0, 0);
+    else if (lastSky()) ctx.drawImage(lastSky(), 0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!sky && !plain) paintNight(ctx, w, h);
 
     if (this.zone) {
       const { zoom } = this.cam;
@@ -320,7 +326,7 @@ export class Graph {
       const b = this.nodes.get(l.b);
       const on = l.a === active || l.b === active;
       let alpha = Math.min(a.a, b.a) * (l.kind === 'me' ? 0.22 : this.zone !== null || a.hub || b.hub ? 0.6 : 0.42) * Math.min(1.3, ((a.s + b.s) / 2) ** 2);
-      alpha *= dpr > 1 ? 1.15 : 0.8;
+      alpha *= 0.45 + 0.35 * dpr; // la línea mide un píxel físico: cuanto más fino, más opaca
       if (active) alpha = on ? Math.max(alpha, 0.85 * Math.min(a.a, b.a)) : alpha * 0.45;
       let level = Math.min(20, Math.round(alpha * 20));
       if (level < 1) continue;
@@ -348,13 +354,12 @@ export class Graph {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
-    const deadline = performance.now() + 1.5;
     for (const n of order) {
       const r = (n.pr = (n.hub ? 7 : n.r) * 1.08 * n.s * Math.sqrt(this.cam.zoom));
       const dim = active && n.id !== active && !near.has(n.id) ? 0.5 : 1;
       ctx.globalAlpha = Math.min(1, n.a * dim * Math.min(1, 0.45 + 0.55 * n.s));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      paintNode(ctx, n, r, dpr, performance.now() > deadline);
+      paintNode(ctx, n, r, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (n.id === this.selected || n.id === this.hover) {
         ctx.globalAlpha = 1;
@@ -373,7 +378,7 @@ export class Graph {
     const rank = (n) => (n.id === active ? 4 : near.has(n.id) ? 3 : n.hub || n.kind === 'me' ? 2.5 : n.kind === 'project' ? 2 : 1);
     const list = order
       .filter((n) => n.a > 0.3 && (n.showLabel || n.id === active || near.has(n.id)))
-      .sort((a, b) => rank(b) - rank(a) || b.s - a.s);
+      .sort((a, b) => rank(b) - rank(a) || !!b.shown - !!a.shown || b.s - a.s); // a igualdad, sigue la que ya se veía
     this.pending = { list, i: 0, placed: [], active, near };
     clearTimeout(this.rest);
     cancelAnimationFrame(this.restFrame);
@@ -400,17 +405,26 @@ export class Graph {
       const size = style[1];
       // Preparar una etiqueta cuesta: unas pocas por fotograma y las demás en los siguientes.
       const label = labelImage(...style, dpr, performance.now() > deadline);
-      if (!labelIsFresh(label)) this.dirty = true;
+      if (!labelIsFresh(label, dpr)) this.dirty = this.stale = true;
       if (!label) continue;
       const { image, width } = label;
       const y = n.sy + n.pr + 5;
       const b = [n.sx - width / 2 - 2, y - 1, n.sx + width / 2 + 2, y + size + 1];
-      // Si no cabe sin pisar a otra más importante, no se pinta.
-      if (n.id !== active && placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) continue;
-      placed.push(b);
+      // Si no cabe sin pisar a otra más importante, se va. Para volver necesita algo más de hueco: así no parpadea.
+      const gap = n.shown === false ? 4 : 0;
+      n.shown = n.id === active || !placed.some((p) => b[0] - gap < p[2] && b[2] + gap > p[0] && b[1] - gap < p[3] && b[3] + gap > p[1]);
+      if (n.shown) placed.push(b);
+      // Aparecen y desaparecen poco a poco, salvo en equipos lentos.
+      const to = n.shown ? 1 : 0;
+      n.ink = strict || this.cover || n.ink === undefined ? to : n.ink + Math.max(-this.fade, Math.min(this.fade, to - n.ink));
+      if (n.ink !== to) this.dirty = true;
+      if (!n.ink) continue;
       const dim = active && n.id !== active && !near.has(n.id) ? 0.4 : 1;
-      ctx.globalAlpha = Math.min(1, n.a) * dim * Math.min(1, 0.35 + 0.65 * n.s);
-      ctx.drawImage(image, Math.round((n.sx - width / 2 - 3) * dpr), Math.round((y - 2) * dpr));
+      ctx.globalAlpha = n.ink * Math.min(1, n.a) * dim * Math.min(1, 0.35 + 0.65 * n.s);
+      const k = dpr / label.dpr;
+      const [lx, ly] = [Math.round((n.sx - width / 2 - 3) * dpr), Math.round((y - 2) * dpr)];
+      if (k === 1) ctx.drawImage(image, lx, ly);
+      else ctx.drawImage(image, lx, ly, image.width * k, image.height * k);
     }
     return true;
   }

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build, transform } from 'esbuild';
 import { config } from '../config.js';
-import { catalog } from '../js/core/catalog.js';
+import { catalog, techName } from '../js/core/catalog.js';
 import { withOverrides } from '../js/core/overrides.js';
 import { look } from '../js/core/looks.js';
 import { countTechs, structure } from '../js/core/structure.js';
@@ -56,11 +56,16 @@ const unit = forceUnit(nodes, links, 3);
 const at = new Map(nodes.map((n, i) => [n.id, i]));
 const round = (v) => Math.round(v * 1000) / 1000;
 const colors = [...new Set(nodes.map((n) => look(n, countTechs(projects)).color))];
+// El nombre, o [español, inglés] si cambia. Va dentro de un SVG: se escapa.
+const label = (n) => {
+  const text = (lang) => (n.kind === 'me' ? 'Pablo' : n.kind === 'project' ? n.project.name : techName(n.tech, lang)).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  return text('es') === text('en') ? text('es') : [text('es'), text('en')];
+};
 const FIRST = JSON.stringify({
   colors,
   nodes: nodes.map((n) => {
     const { color, r } = look(n, countTechs(projects));
-    return [colors.indexOf(color), n.kind === 'tech' ? 0 : 1, round(r), ...unit.get(n.id).map(round)];
+    return [colors.indexOf(color), n.kind === 'tech' ? 0 : 1, round(r), ...unit.get(n.id).map(round), label(n)];
   }),
   links: links.map((l) => [at.get(l.a), at.get(l.b), ...(l.kind === 'me' ? [1] : [])]),
 });
@@ -78,7 +83,7 @@ const rule = (start) => {
   if (from < 0) throw new Error(`style.css ya no contiene: ${start}`);
   return css.slice(from, css.indexOf('}', from) + 1);
 };
-const critical = `:root{--bg:${css.match(/--bg:\s*([^;]+)/)[1]}}${rule('html,body{')}${rule('#graph{')}${rule('#first{')}`;
+const critical = `${rule('@font-face{')}:root{--bg:${css.match(/--bg:\s*([^;]+)/)[1]}}${rule('html,body{')}${rule('#graph{')}${rule('#first{')}${rule('#first text{')}`;
 swap('<link rel="stylesheet" href="css/style.css">', `<style>${critical}</style>`);
 swap('<canvas id="graph" role="img"></canvas>', `<canvas id="graph" role="img"></canvas><svg id="first" aria-hidden="true"></svg><script>${first}</script><style>${css}</style>`);
 swap('<link rel="modulepreload" href="js/graph.js">\n', '');
