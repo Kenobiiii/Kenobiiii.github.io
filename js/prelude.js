@@ -54,7 +54,7 @@ if (!location.hash) {
     const b = [n.sx - half, y - 1, n.sx + half, y + size + 1];
     if (placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) continue;
     placed.push(b);
-    out += `<text x="${f(n.sx)}" y="${f(y + size * 0.78)}" font-size="${size}" font-weight="${n.big ? 600 : 500}" fill="${n.big ? '#f4f1e6' : '#a3afd2'}" opacity="${f(Math.min(1, 0.35 + 0.65 * n.s))}">${name}</text>`;
+    out += `<text x="${f(n.sx)}" y="${f(y + size * 0.78)}" font-size="${size}" font-weight="${n.big ? 600 : 500}" fill="${n.big ? '#f4f1e6' : '#c9d3f0'}" opacity="${f(Math.min(1, 0.35 + 0.65 * n.s))}">${name}</text>`;
   }
   svg.innerHTML = out;
 

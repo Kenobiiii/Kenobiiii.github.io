@@ -9,7 +9,7 @@ export const theme = {
   bg: '#070b1c',
   line: '#8fa8e8',
   ink: '#f4f1e6',
-  soft: '#a3afd2',
+  soft: '#c9d3f0',
   accent: '#ffd98a',
 };
 
