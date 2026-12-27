@@ -7,7 +7,7 @@ import { countTechs, structure } from './core/structure.js';
 import { Graph } from './graph.js';
 import { date, lang, setLang, t } from './i18n.js';
 import { forceUnit, layout3d, layoutFlat, layoutMatch, layoutRadial } from './layouts.js';
-import { el, groupName, renderChips, renderList, renderProject, renderResults } from './ui.js';
+import { el, groupName, renderCats, renderList, renderProject, renderResults } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,6 +24,7 @@ const state = {
 };
 let unit = {};
 let result = null;
+let openCat = 'lang';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = matchMedia('(max-width: 860px)');
@@ -139,21 +140,17 @@ function layout() {
 // ---------- interfaz ----------
 
 function insets() {
-  const left = !$('left').hidden && !small.matches ? $('left').offsetWidth + 12 : 0;
+  const left = !$('left').hidden && !small.matches ? $('left').offsetWidth : 0;
   const open = !$('right').hidden;
   graph.setInset({
     l: left,
-    r: open && !small.matches ? $('right').offsetWidth + 12 : 0,
+    r: open && !small.matches ? $('right').offsetWidth : 0,
     t: small.matches || !$('bar').hidden ? 52 : 0,
-    b: open && small.matches ? $('right').offsetHeight + 8 : 0,
+    b: open && small.matches ? $('right').offsetHeight : 0,
   });
-  const bar = $('bar');
-  if (small.matches) bar.style.left = bar.style.maxWidth = '';
-  else {
-    const free = graph.w - graph.inset.l - graph.inset.r;
-    bar.style.left = `${graph.inset.l + free / 2}px`;
-    bar.style.maxWidth = `${free - 24}px`;
-  }
+  const free = graph.w - graph.inset.l - graph.inset.r;
+  $('bar').style.left = small.matches ? '' : `${graph.inset.l + free / 2}px`;
+  $('bar').style.maxWidth = small.matches ? '' : `${free - 24}px`;
 }
 
 function render() {
@@ -161,20 +158,19 @@ function render() {
   for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
   $('q').placeholder = t('search');
   $('q').setAttribute('aria-label', t('search'));
-  $('lang').textContent = lang === 'es' ? 'EN' : 'ES';
   $('graph').setAttribute('aria-label', t('graph'));
-  for (const [id, key] of [['lang', 'other_lang'], ['hide', 'hide'], ['show', 'show'], ['r-close', 'close'], ['offer-close', 'close'], ['back', 'back']]) {
+  for (const [id, key] of [['show', 'show'], ['r-close', 'close'], ['offer-close', 'close'], ['back', 'back']]) {
     $(id).setAttribute('aria-label', t(key));
     $(id).title = t(key);
   }
+  for (const [id, key] of [['lang', 'other_lang'], ['hide', 'hide'], ['auto', 'auto'], ['fit', 'fit']]) $(id).title = t(key);
   $('gh').href = `https://github.com/${config.user}`;
 
   const filtering = state.wanted.length > 0;
-  $('clear').hidden = !filtering;
-  $('hint').hidden = filtering;
-  const focused = document.activeElement?.dataset?.tech;
-  renderChips($('chips'), state.counts, state.wanted, toggleTech);
-  if (focused) $('chips').querySelector(`[data-tech="${focused}"]`)?.focus();
+  $('picked').hidden = !filtering;
+  $('picked').firstElementChild.textContent = t('with', state.wanted.map((id) => techName(id, lang)).join(', ').replace(/, ([^,]*)$/, `${t('and')}$1`));
+  $('offer-float').hidden = filtering;
+  drawCats();
   for (const b of document.querySelectorAll('[data-view]')) {
     if (b.dataset.view === 'match') b.hidden = !filtering;
     b.classList.toggle('on', b.dataset.view === state.view);
@@ -183,13 +179,28 @@ function render() {
   $('auto').hidden = state.view !== '3d';
   $('auto').setAttribute('aria-pressed', String(graph.auto));
   const [key, ...args] = state.status;
-  $('status').replaceChildren(...(state.projects.length ? [t('status', state.projects.length, state.counts.size), el('br')] : []), t(key, ...args));
+  // Que todo vaya bien no hace falta decirlo: solo se avisa si GitHub no responde.
+  const quiet = state.projects.length && !['st_old', 'st_none'].includes(key);
+  $('status').textContent = [state.projects.length && t('status', state.projects.length), !quiet && t(key, ...args)].filter(Boolean).join(' ');
 
   result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
   renderBar();
   renderPanel();
+  document.documentElement.dataset.ready = '';
   insets();
   layout();
+}
+
+function drawCats() {
+  const { tech, cat } = document.activeElement?.dataset || {};
+  renderCats($('cats'), state.counts, state.wanted, openCat, {
+    onTech: toggleTech,
+    onCat: (c) => {
+      openCat = c;
+      drawCats();
+    },
+  });
+  if (tech || cat) $('cats').querySelector(tech ? `[data-tech="${tech}"]` : `[data-cat="${cat}"]`)?.focus();
 }
 
 function renderBar() {
@@ -266,6 +277,7 @@ function setWanted(ids, mode = 'filter', { push = true } = {}) {
   state.wanted = ids.filter((id) => byId.has(id));
   state.mode = state.wanted.length ? mode : 'filter';
   state.selected = null;
+  if (state.wanted.length) openCat = byId.get(state.wanted.at(-1)).cat;
   if (state.wanted.length) {
     if (state.view !== 'match') state.free = state.view;
     state.view = 'match';
@@ -285,6 +297,7 @@ function setWanted(ids, mode = 'filter', { push = true } = {}) {
 }
 
 function setView(v) {
+  if (small.matches) toggleLeft(false, false);
   state.view = v;
   if (v !== 'match') state.free = v;
   Object.assign(graph.cam, { zoom: 1, x: 0, y: 0 });
@@ -370,7 +383,7 @@ $('auto').addEventListener('click', toggleAuto);
 $('fit').addEventListener('click', () => graph.fit());
 $('hide').addEventListener('click', () => toggleLeft(false));
 $('show').addEventListener('click', () => toggleLeft(true));
-$('offer-open').addEventListener('click', openOffer);
+for (const id of ['offer-open', 'offer-float']) $(id).addEventListener('click', openOffer);
 $('r-close').addEventListener('click', () => {
   closePanel();
   render();

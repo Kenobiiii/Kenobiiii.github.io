@@ -103,7 +103,8 @@ export function renderProject(body, p, projects, { wanted, mode, onProject, onTe
   body.replaceChildren(...out);
 }
 
-export function renderChips(box, counts, wanted, onTech) {
+/** Dos columnas: las categorías y, al lado, las tecnologías de la que está abierta. */
+export function renderCats(box, counts, wanted, open, { onTech, onCat }) {
   const cats = new Map();
   for (const id of new Set([...wanted, ...counts.keys()])) {
     const cat = byId.get(id)?.cat;
@@ -112,15 +113,20 @@ export function renderChips(box, counts, wanted, onTech) {
     cats.get(cat).push(id);
   }
   const names = t('cat');
-  box.replaceChildren(...Object.keys(names).filter((c) => cats.has(c)).map((c) => {
-    const ids = cats.get(c).sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || techName(a, lang).localeCompare(techName(b, lang)));
-    return el('div', { className: 'cat' }, el('span', { textContent: names[c] }), el('div', { className: 'chips' }, ids.map((id) => {
-      const on = wanted.includes(id);
-      const b = el('button', { type: 'button', className: `chip${on ? ' on' : ''}${counts.has(id) ? '' : ' miss'}`, onclick: () => onTech(id), data: { tech: id } },
-        techName(id, lang), el('small', { textContent: String(counts.get(id) || 0) }));
-      b.setAttribute('aria-pressed', String(on));
-      return b;
-    })));
-  }));
+  const list = Object.keys(names).filter((c) => cats.has(c));
+  if (!cats.has(open)) open = list[0];
+  if (!open) return box.replaceChildren();
+  const left = list.map((c) => {
+    const picked = cats.get(c).filter((id) => wanted.includes(id)).length;
+    const b = el('button', { type: 'button', onclick: () => onCat(c), data: { cat: c } }, names[c], picked > 0 && el('b', { textContent: ` ${picked}` }));
+    b.setAttribute('aria-pressed', String(c === open));
+    return b;
+  });
+  const ids = cats.get(open).sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || techName(a, lang).localeCompare(techName(b, lang)));
+  const right = ids.map((id) => {
+    const b = el('button', { type: 'button', title: t('uses', counts.get(id) || 0), onclick: () => onTech(id), data: { tech: id } }, techName(id, lang));
+    b.setAttribute('aria-pressed', String(wanted.includes(id)));
+    return b;
+  });
+  box.replaceChildren(el('div', {}, el('h2', { textContent: t('tech') }), left), el('div', { className: 'techs' }, el('h2', { textContent: names[open] }), right));
 }
-

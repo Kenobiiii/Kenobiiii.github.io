@@ -15,8 +15,8 @@ if (!location.hash) {
   const w = innerWidth;
   const h = innerHeight;
   const small = w <= 860;
-  // El panel izquierdo aún no existe: estos son sus anchos en style.css, más el margen.
-  const inset = { l: small ? 0 : w > 1100 ? 284 : 264, r: 0, t: small ? 52 : 0, b: 0 };
+  // El panel izquierdo aún no existe: estos son sus anchos en style.css.
+  const inset = { l: small ? 0 : w > 1100 ? 318 : 296, r: 0, t: small ? 52 : 0, b: 0 };
   const project = projector(w, h, inset, START, 1);
   const at = [...layout3d(new Map(nodes.map((n, i) => [i, n.slice(3, 6)])), freeBox(w, h, inset)).values()].map((p) => project({}, p.x, p.y, p.z));
 
