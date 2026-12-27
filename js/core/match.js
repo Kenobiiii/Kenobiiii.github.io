@@ -29,8 +29,19 @@ export function matchProject(project, wanted, allowRelated = false) {
  * Reparte los proyectos: `center`, `sides` (agrupados por lo que cumplen) y `rest`.
  * Con un filtro, el centro son los que tienen TODAS las tecnologías.
  * Con una oferta casi nadie las tiene todas: el centro son los de mayor puntuación.
+ * Con un CV, el centro son los proyectos que cita (`named`), en su orden, y no hay parciales.
  */
-export function arrange(projects, wanted, mode = 'filter') {
+export function arrange(projects, wanted, mode = 'filter', named = []) {
+  if (mode === 'cv') {
+    const all = projects.map((p) => matchProject(p, wanted));
+    const at = (m) => named.indexOf(m.project.name);
+    return {
+      center: all.filter((m) => at(m) >= 0).sort((a, b) => at(a) - at(b)),
+      sides: [],
+      rest: all.filter((m) => at(m) < 0),
+      missing: wanted.filter((w) => !all.some((m) => m.exact.includes(w))),
+    };
+  }
   const offer = mode === 'offer';
   const all = projects
     .map((p) => matchProject(p, wanted, offer))

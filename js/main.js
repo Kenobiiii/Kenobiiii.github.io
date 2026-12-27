@@ -16,7 +16,8 @@ const state = {
   projects: [],
   counts: new Map(),
   wanted: [],
-  mode: 'filter', // 'filter' | 'offer'
+  mode: 'filter', // 'filter' | 'offer' | 'cv'
+  named: [], // proyectos que cita el CV
   view: '3d', // '3d' | 'radial' | 'flat' | 'match'
   free: '3d', // vista a la que se vuelve al quitar los filtros
   selected: null,
@@ -42,7 +43,13 @@ globalThis.__graph = graph; // para medir desde la consola
 let offerDialog = null;
 const loadOffer = () =>
   (offerDialog ||= import('./offer.js').then(({ setupOffer }) =>
-    setupOffer({ onApply: (ids) => setWanted(ids, 'offer'), has: (id) => state.counts.has(id), t, name: (id) => techName(id, lang) }),
+    setupOffer({
+      onApply: (ids, named) => setWanted(ids, named.length ? 'cv' : 'offer', { named }),
+      projects: () => state.projects,
+      has: (id) => state.counts.has(id),
+      t,
+      name: (id) => techName(id, lang),
+    }),
   ).catch((e) => {
     offerDialog = null; // sin red: se vuelve a intentar en el siguiente clic
     throw e;
@@ -86,11 +93,11 @@ function layout() {
   graph.setData(nodes, links);
   const box = graph.box;
   const filtering = state.wanted.length > 0;
-  result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
+  result = filtering ? arrange(state.projects, state.wanted, state.mode, state.named) : null;
 
   if (state.view === 'match' && filtering) {
     const titles = {
-      center: t(!result.center.length ? 'zone_none' : state.mode === 'offer' ? 'best' : state.wanted.length === 2 ? 'both' : 'every'),
+      center: t(!result.center.length ? 'zone_none' : state.mode === 'cv' ? 'cv_results' : state.mode === 'offer' ? 'best' : state.wanted.length === 2 ? 'both' : 'every'),
       side: (techs) => groupName(techs, state.wanted.length),
       some: t('partly'),
       more: (n) => t('n_more', n),
@@ -203,7 +210,7 @@ function render(soon = false) {
   const quiet = state.projects.length && !['st_old', 'st_none'].includes(key);
   write($('status'), [state.projects.length && t('status', state.projects.length), !quiet && t(key, ...args)].filter(Boolean).join(' '));
 
-  result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
+  result = filtering ? arrange(state.projects, state.wanted, state.mode, state.named) : null;
   $('see').hidden = !filtering;
   if (filtering) write($('see'), t('see', result.center.length + result.sides.reduce((n, s) => n + s.items.length, 0)));
   renderBar();
@@ -246,6 +253,7 @@ function renderBar() {
   bar.hidden = !result || !state.projects.length;
   if (bar.hidden) return;
   bar.classList.toggle('sr', state.view === 'match'); // ahí ya lo dicen los títulos: solo se lee en voz alta
+  if (state.mode === 'cv') return bar.replaceChildren(el('span', { textContent: `${t('cv_results')}: ${result.center.length}` }));
   if (state.mode === 'offer') {
     const partial = result.sides.reduce((s, g) => s + g.items.length, 0);
     const [n, text, rest] = t('bar_offer', result.center.length, partial);
@@ -272,7 +280,7 @@ function renderPanel() {
     $('r-title').textContent = p.name;
     renderProject(body, p, state.projects, { wanted: state.wanted, mode: state.mode, onProject: openProject, onTech: toggleTech });
   } else if (panel === 'results' && result) {
-    $('r-title').textContent = t(state.mode === 'offer' ? 'offer_results' : 'results');
+    $('r-title').textContent = t({ offer: 'offer_results', cv: 'cv_results' }[state.mode] || 'results');
     renderResults(body, result, state.wanted, state.mode, openProject);
   } else {
     $('r-title').textContent = t('all_projects');
@@ -312,24 +320,25 @@ function toggleTech(id) {
   setWanted(on ? state.wanted.filter((w) => w !== id) : [...state.wanted, id], state.wanted.length ? state.mode : 'filter');
 }
 
-function setWanted(ids, mode = 'filter', { push = true } = {}) {
+function setWanted(ids, mode = 'filter', { push = true, named = state.named } = {}) {
   state.wanted = ids.filter((id) => byId.has(id));
   state.mode = state.wanted.length ? mode : 'filter';
+  state.named = state.mode === 'cv' ? named : [];
   state.selected = null;
   if (state.wanted.length) openCat = byId.get(state.wanted.at(-1)).cat;
   if (state.wanted.length) {
     if (state.view !== 'match') state.free = state.view;
     state.view = 'match';
-    // En el móvil el panel taparía medio grafo mientras se elige: solo se abre con una oferta.
-    state.panel = small.matches && mode !== 'offer' ? null : 'results';
-    if (small.matches && mode === 'offer') toggleLeft(false, false);
+    // En el móvil el panel taparía medio grafo mientras se elige: solo se abre con una oferta o un CV.
+    state.panel = small.matches && mode === 'filter' ? null : 'results';
+    if (small.matches && mode !== 'filter') toggleLeft(false, false);
   } else {
     if (state.view === 'match') state.view = state.free;
     state.panel = null;
   }
   Object.assign(graph.cam, { zoom: 1, x: 0, y: 0 });
   if (push) {
-    const hash = state.wanted.length ? `#tech=${state.wanted.join(',')}${state.mode === 'offer' ? '&offer' : ''}` : '';
+    const hash = state.wanted.length ? `#tech=${state.wanted.join(',')}${{ offer: '&offer', cv: `&cv=${state.named.join(',')}` }[state.mode] || ''}` : '';
     history.replaceState(null, '', hash || location.pathname + location.search);
   }
   render(true);
@@ -369,7 +378,10 @@ function toggleAuto() {
 function fromHash() {
   const [techs, ...flags] = decodeURIComponent(location.hash.slice(1)).split('&');
   const ids = techs.startsWith('tech=') ? [...new Set(techs.slice(5).split(',').filter((id) => byId.has(id)))] : [];
-  if (ids.join() !== state.wanted.join()) setWanted(ids, flags.includes('offer') ? 'offer' : 'filter', { push: false });
+  const named = flags.find((f) => f.startsWith('cv='))?.slice(3).split(',').filter(Boolean) || [];
+  if (ids.join() !== state.wanted.join() || named.join() !== state.named.join()) {
+    setWanted(ids, named.length ? 'cv' : flags.includes('offer') ? 'offer' : 'filter', { push: false, named });
+  }
 }
 
 // ---------- búsqueda ----------

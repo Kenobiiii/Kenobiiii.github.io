@@ -1,6 +1,7 @@
-// Diálogo de la oferta de trabajo. Todo ocurre en el navegador.
+// Diálogo de la oferta de trabajo o el CV. Todo ocurre en el navegador.
 // Se descarga aparte, después de pintar el grafo. Los textos se los pasa main.js.
 import { findTechs } from './core/catalog.js';
+import { findProjects, techsOf } from './core/cv.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,53 +25,63 @@ async function pdfText(file) {
   }
 }
 
-export function setupOffer({ onApply, has, t, name }) {
+export function setupOffer({ onApply, projects, has, t, name }) {
   const dialog = $('offer');
   const text = $('offer-text');
   const msg = $('offer-msg');
   const go = $('offer-go');
   const file = $('offer-file');
-  let found = [];
-  let dropped = new Set();
+  let found = []; // tecnologías
+  let named = []; // proyectos que cita el texto
+  let dropped = new Set(); // lo descartado de las dos listas
 
   const say = (s, bad = false) => {
     msg.textContent = s;
     msg.classList.toggle('bad', bad);
   };
 
-  function render() {
-    const box = $('offer-found');
-    box.replaceChildren();
-    const chosen = found.filter((id) => !dropped.has(id));
-    go.textContent = t('offer_go', chosen.length);
-    go.disabled = !chosen.length;
-    text.placeholder = t('offer_ph');
-    if (!text.value.trim()) return;
+  const kept = () => ({ techs: found.filter((id) => !dropped.has(id)), list: named.filter((p) => !dropped.has(p.id)) });
+
+  /** Una frase y sus botones, que se pueden descartar. */
+  function group(title, items) {
     const p = document.createElement('p');
     p.className = 'hint';
-    p.textContent = t(found.length ? 'offer_found' : 'offer_none');
+    p.textContent = title;
     const chips = document.createElement('div');
     chips.className = 'chips';
-    for (const id of found) {
+    for (const { id, label, miss } of items) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
-      b.textContent = name(id);
+      b.textContent = label;
+      b.dataset.id = id;
       b.setAttribute('aria-pressed', String(!dropped.has(id)));
-      if (!has(id)) b.classList.add('miss');
+      if (miss) b.classList.add('miss');
       b.addEventListener('click', () => {
         dropped.has(id) ? dropped.delete(id) : dropped.add(id);
-        const i = found.indexOf(id);
         render();
-        $('offer-found').querySelectorAll('button')[i]?.focus();
+        $('offer-found').querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus();
       });
       chips.append(b);
     }
-    box.append(p, chips);
+    return [p, chips];
+  }
+
+  function render() {
+    const box = $('offer-found');
+    box.replaceChildren();
+    const { techs, list } = kept();
+    go.textContent = t('offer_go', list.length || techs.length);
+    go.disabled = !list.length && !techs.length;
+    text.placeholder = t('offer_ph');
+    if (!text.value.trim()) return;
+    if (named.length) box.append(...group(t('offer_projects'), named.map((p) => ({ id: p.id, label: p.name }))));
+    if (found.length || !named.length) box.append(...group(t(found.length ? 'offer_found' : 'offer_none'), found.map((id) => ({ id, label: name(id), miss: !has(id) }))));
   }
 
   const update = () => {
     found = findTechs(text.value);
+    named = findProjects(text.value, projects());
     render();
   };
 
@@ -111,7 +122,8 @@ export function setupOffer({ onApply, has, t, name }) {
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
   go.addEventListener('click', () => {
     dialog.close();
-    onApply(found.filter((id) => !dropped.has(id)));
+    const { techs, list } = kept();
+    onApply(list.length ? techsOf(list, techs) : techs, list.map((p) => p.name));
   });
 
   return {

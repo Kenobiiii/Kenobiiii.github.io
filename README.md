@@ -14,7 +14,7 @@ Web personal que muestra mis proyectos públicos de GitHub en un grafo. Se actua
 - Node.js para generar el índice y para los tests (`node --test`)
 - esbuild para unir la web en un solo archivo al publicar
 - GitHub Actions y GitHub Pages
-- PDF.js, incluido en `vendor/`, para leer ofertas en PDF
+- PDF.js, incluido en `vendor/`, para leer ofertas y CV en PDF
 - Tipografía Jost (licencia OFL), incluida en `fonts/`
 
 ## Explicación
@@ -26,6 +26,8 @@ Al abrir la web se pinta ese índice y se hace una petición a GitHub con la lis
 GitHub cuenta como propias las librerías copiadas dentro de un repo. Por eso los lenguajes se calculan aquí, sin carpetas como `MLX42` o `node_modules`.
 
 Al filtrar, las tecnologías elegidas quedan a la izquierda y los proyectos en una lista a la derecha, unidos por curvas. Primero van los que las usan todas, con las curvas en dorado, y después los que solo usan algunas, agrupados por cuáles. Al comparar una oferta, una tecnología parecida (MariaDB si piden MySQL) cuenta la mitad que una exacta y se marca como similar. El texto de la oferta no sale del navegador. La búsqueda se basa en un catálogo, así que una tecnología que no esté en él no se reconoce.
+
+En el mismo sitio se puede poner un CV. Si cita alguno de estos proyectos, el grafo enseña solo esos, en el orden del CV y con las tecnologías del CV que usa cada uno. Se buscan por el nombre del repo y por los otros nombres anotados en `config.js` (un CV dice «Servidor IRC», no `ft_irc`). Si no cita ninguno, se compara por tecnologías, igual que una oferta. El enlace resultante solo guarda tecnologías y nombres de proyectos, nada más del CV.
 
 ### La página
 
@@ -82,11 +84,11 @@ js/graph.js             dibujo del grafo en Canvas 2D
 js/theme.js             colores, cielo de fondo y halos
 js/layouts.js           colocación de los nodos
 js/main.js, ui.js       estado e interfaz
-js/offer.js, i18n.js    oferta de trabajo y textos ES/EN
+js/offer.js, i18n.js    oferta o CV y textos ES/EN
 js/sw.js                copia de la web en el navegador
 scripts/build-index.mjs genera data/projects.json
 scripts/build-site.mjs  une la web en _site/ para publicarla
-tests/                  tests de detección, comparación y ofertas
+tests/                  tests de detección, comparación, ofertas y CV
 ```
 
 ## Uso
@@ -119,7 +121,7 @@ Pasar los tests:
 npm test
 ```
 
-Para ocultar un repo, cambiar su descripción o corregir sus tecnologías se edita `config.js`. Para reconocer una tecnología nueva se añade a `js/core/catalog.js`.
+Para ocultar un repo, cambiar su descripción, corregir sus tecnologías o indicar cómo lo llama un CV se edita `config.js`. Para reconocer una tecnología nueva se añade a `js/core/catalog.js`.
 
 <a id="en"></a>
 [ES](#es) | **EN**
@@ -137,7 +139,7 @@ Personal website that shows my public GitHub projects as a graph. It updates its
 - Node.js to generate the index and run the tests (`node --test`)
 - esbuild to bundle the website into a single file when publishing
 - GitHub Actions and GitHub Pages
-- PDF.js, included in `vendor/`, to read job offers in PDF
+- PDF.js, included in `vendor/`, to read job offers and CVs in PDF
 - Jost typeface (OFL licence), included in `fonts/`
 
 ## Explanation
@@ -149,6 +151,8 @@ When the website opens, it draws that index and makes one request to GitHub for 
 GitHub counts libraries copied into a repo as the author's own code. That is why languages are calculated here, leaving out folders such as `MLX42` or `node_modules`.
 
 When filtering, the selected technologies are placed on the left and the projects in a list on the right, joined by curves. Projects that use all of them come first, with golden curves, followed by those that use only some, grouped by which ones. When comparing a job offer, a similar technology (MariaDB when MySQL is requested) counts half as much as an exact one and is marked as similar. The text of the offer never leaves the browser. The search relies on a catalogue, so a technology that is not in it will not be recognised.
+
+A CV can be used in the same place. If it mentions any of these projects, the graph shows only those, in the order of the CV and with the technologies from the CV that each one uses. They are searched by repository name and by the other names listed in `config.js` (a CV says "IRC server", not `ft_irc`). If it mentions none, it is compared by technologies, like a job offer. The resulting link only keeps technologies and project names, nothing else from the CV.
 
 ### The page
 
@@ -205,11 +209,11 @@ js/graph.js             graph drawing on Canvas 2D
 js/theme.js             colours, background sky and halos
 js/layouts.js           node placement
 js/main.js, ui.js       state and interface
-js/offer.js, i18n.js    job offer and ES/EN texts
+js/offer.js, i18n.js    job offer or CV and ES/EN texts
 js/sw.js                copy of the website in the browser
 scripts/build-index.mjs generates data/projects.json
 scripts/build-site.mjs  bundles the website into _site/ for publishing
-tests/                  detection, matching and job offer tests
+tests/                  detection, matching, job offer and CV tests
 ```
 
 ## Usage
@@ -242,4 +246,4 @@ Run the tests:
 npm test
 ```
 
-To hide a repo, change its description or correct its technologies, edit `config.js`. To recognise a new technology, add it to `js/core/catalog.js`.
+To hide a repo, change its description, correct its technologies or set the names a CV gives it, edit `config.js`. To recognise a new technology, add it to `js/core/catalog.js`.

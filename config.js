@@ -13,9 +13,13 @@ export const config = {
   //   description: { es, en }   texto propio (si falta, se usa el de GitHub o el README)
   //   add: ['redis']            tecnologías que la detección no ve
   //   remove: ['shell']         tecnologías que no quieres mostrar
+  //   aliases: ['IRC server']   cómo lo llama un CV (expresiones regulares; sustituyen al nombre del
+  //                             repo, y [] significa no buscarlo). Hacen falta si se cita con otro
+  //                             nombre o si el del repo es una palabra corriente.
   // Los identificadores están en js/core/catalog.js
   overrides: {
     'Kenobiiii.github.io': {
+      aliases: [],
       add: ['node', 'pdfjs'],
       description: {
         es: 'Esta web: un grafo de mis proyectos que se actualiza solo desde GitHub y se dibuja sin GPU.',
@@ -47,12 +51,14 @@ export const config = {
       },
     },
     ft_irc: {
+      aliases: ['ft_irc', 'servidor(?: de)?(?: chat)? IRC', 'IRC(?: chat)? server'],
       description: {
         es: 'Servidor de IRC en C++: varios clientes a la vez, canales y mensajes en tiempo real.',
         en: 'IRC server in C++: multiple simultaneous clients, channels and real-time messaging.',
       },
     },
     inception: {
+      aliases: ['(?<!since |from |its |the )inception'],
       description: {
         es: 'Infraestructura de varios contenedores con Docker Compose: NGINX, WordPress y MariaDB, cada uno con su Dockerfile.',
         en: 'Multi-container infrastructure with Docker Compose: NGINX, WordPress and MariaDB, each with its own Dockerfile.',
@@ -65,12 +71,14 @@ export const config = {
       },
     },
     So_long: {
+      aliases: ['so_long'],
       description: { es: 'Juego 2D en C con la librería gráfica MLX42.', en: '2D game in C using the MLX42 graphics library.' },
     },
     Pipex: {
       description: { es: 'Recrea en C el comportamiento de la tubería (|) de la shell.', en: 'Recreates the shell pipe (|) in C.' },
     },
     printf: {
+      aliases: ['ft_printf'],
       description: { es: 'Reimplementación en C de la función printf.', en: 'Reimplementation of the printf function in C.' },
     },
     libft: {
@@ -79,5 +87,8 @@ export const config = {
     get_next_line: {
       description: { es: 'Función en C que lee un archivo línea a línea.', en: 'C function that reads a file line by line.' },
     },
+    Stockholm: { aliases: ['stockholm(?=[^]{0,250}(?:ransomware|cifra|encrypt))'] },
+    cpp: { aliases: ['(?:C\\+\\+|CPP) modules?', 'módulos?(?: de)? (?:C\\+\\+|CPP)'] },
+    Philosopher: { aliases: ['philosophers?'] },
   },
 };

@@ -39,9 +39,10 @@ const joined = (ids) => ids.map((i) => techName(i, lang)).join(' + ');
 export const groupName = (techs, total) => t(techs.length === 1 && total > 1 ? 'only' : 'some', joined(techs));
 
 export function renderResults(body, result, wanted, mode, onProject) {
-  const cards = (items) => items.map((m) => card(m.project, onProject, m, wanted));
+  // En un CV no se cuenta «2 de 14»: esas tecnologías son de todos sus proyectos juntos.
+  const cards = (items) => items.map((m) => card(m.project, onProject, m, mode === 'cv' ? [] : wanted));
   const out = [];
-  const title = mode === 'offer' ? t('best') : wanted.length > 1 ? joined(wanted) : techName(wanted[0], lang);
+  const title = mode === 'cv' ? t('cv_here') : mode === 'offer' ? t('best') : wanted.length > 1 ? joined(wanted) : techName(wanted[0], lang);
   if (result.center.length) out.push(section(`${title} (${result.center.length})`, ...cards(result.center)));
   else out.push(el('p', { className: 'muted', textContent: t(mode === 'offer' ? 'none_offer' : 'none_all') }));
   for (const s of result.sides) out.push(section(`${groupName(s.techs, wanted.length)} (${s.items.length})`, ...cards(s.items)));

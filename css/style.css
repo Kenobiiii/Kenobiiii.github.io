@@ -131,6 +131,8 @@ dialog h2 { margin: 0; font-size: 17px; }
 dialog small, #offer-msg { color: var(--soft); font-size: 13px; }
 textarea { width: 100%; padding: 10px 12px; resize: vertical; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
 .file { display: flex; align-items: center; gap: 12px; }
+.file .btn { flex: none; }
+#offer-msg { min-width: 0; overflow-wrap: anywhere; }
 dialog footer .btn { flex: none; }
 #offer-msg.bad { color: #f3a58c; }
 
