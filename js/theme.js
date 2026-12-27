@@ -11,7 +11,6 @@ export const theme = {
   ink: '#f4f1e6',
   soft: '#a3afd2',
   accent: '#ffd98a',
-  accentRgb: '255, 217, 138',
 };
 
 const TAU = Math.PI * 2;

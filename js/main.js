@@ -88,30 +88,41 @@ function layout() {
   result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
 
   if (state.view === 'match' && filtering) {
-    const { pos, zone } = layoutMatch(result, state.wanted, box);
-    if (zone && !result.center.length) zone.label = t('zone_none');
+    const titles = {
+      center: t(!result.center.length ? 'zone_none' : state.mode === 'offer' ? 'best' : state.wanted.length === 2 ? 'both' : 'every'),
+      side: (techs) => groupName(techs, state.wanted.length),
+      some: t('partly'),
+      more: (n) => t('n_more', n),
+    };
+    const { pos, heads, size } = layoutMatch(result, state.wanted, box, titles, new Map(nodes.map((n) => [n.id, n.label])));
+    // Los títulos son nodos sin punto: así se mueven, aparecen y se amplían con los demás.
+    for (const h of heads) {
+      const id = `h:${h.label}`;
+      nodes.push({ id, kind: 'head', label: h.label, color: '', r: 0, x: h.x, y: h.y, z: 0, gold: h.gold });
+      pos.set(id, h);
+    }
+    graph.setData(nodes, []);
+    const best = new Set(result.center.map((m) => m.project.id));
     const near = [];
     for (const m of [...result.center, ...result.sides.flatMap((s) => s.items)]) {
-      for (const id of m.exact) near.push({ a: m.project.id, b: `t:${id}` });
-      for (const n of m.near) near.push({ a: m.project.id, b: `t:${n.want}`, dashed: true });
+      if (!pos.has(m.project.id)) continue;
+      const gold = best.has(m.project.id);
+      for (const id of m.exact) near.push({ a: `t:${id}`, b: m.project.id, gold });
+      for (const n of m.near) near.push({ a: `t:${n.want}`, b: m.project.id, gold, dashed: true });
     }
     graph.setLinks(near);
-    // Los que no encajan se quedan alrededor, casi apagados.
-    result.rest.forEach((m, i) => {
-      const a = (i / result.rest.length) * Math.PI * 2 + 0.3;
-      pos.set(m.project.id, { x: Math.cos(a) * box.w * 0.52, y: Math.sin(a) * box.h * 0.52, z: 0 });
-    });
     const missing = new Set(result.missing);
     graph.arrange(pos, {
       solid: false,
-      zone,
+      curved: true,
       look: (n) => {
+        if (!pos.has(n.id)) return { a: 0 };
+        if (n.kind === 'head') return { a: 1, label: true, side: 1, text: [13, 400, n.gold ? 'accent' : 'soft'] };
         if (n.kind === 'tech') {
-          const id = n.id.slice(2);
-          return state.wanted.includes(id) ? { a: missing.has(id) ? 0.55 : 1, label: true, hollow: missing.has(id), hub: true } : { a: 0 };
+          const none = missing.has(n.id.slice(2));
+          return { a: none ? 0.55 : 1, label: true, hollow: none, hub: true, side: -1, text: [size.hub, 400, 'ink'] };
         }
-        if (n.kind === 'me') return { a: 0 };
-        return result.rest.some((m) => m.project.id === n.id) ? { a: 0.13 } : { a: 1, label: true };
+        return { a: 1, label: true, side: 1, text: [size.row, best.has(n.id) ? 600 : 400, 'ink'] };
       },
     });
     return;
@@ -145,7 +156,7 @@ function insets() {
   graph.setInset({
     l: left,
     r: open && !small.matches ? $('right').offsetWidth : 0,
-    t: small.matches || !$('bar').hidden ? 52 : 0,
+    t: small.matches || !($('bar').hidden || $('bar').classList.contains('sr')) ? 52 : 0,
     b: open && small.matches ? $('right').offsetHeight : 0,
   });
   const free = graph.w - graph.inset.l - graph.inset.r;
@@ -207,6 +218,7 @@ function renderBar() {
   const bar = $('bar');
   bar.hidden = !result || !state.projects.length;
   if (bar.hidden) return;
+  bar.classList.toggle('sr', state.view === 'match'); // ahí ya lo dicen los títulos: solo se lee en voz alta
   if (state.mode === 'offer') {
     const partial = result.sides.reduce((s, g) => s + g.items.length, 0);
     const [n, text, rest] = t('bar_offer', result.center.length, partial);

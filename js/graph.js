@@ -14,7 +14,7 @@ const TAU = Math.PI * 2;
 
 /** Texto, tamaño, grosor y color de la etiqueta de un nodo. */
 function labelStyle(n, active) {
-  if (n.hub) return [n.label, 15, 600, theme.accent];
+  if (n.text) return [n.label, n.text[0], n.text[1], theme[n.text[2]]];
   return active || n.kind !== 'tech' ? [n.label, 12, 600, theme.ink] : [n.label, 11, 500, theme.soft];
 }
 
@@ -33,7 +33,8 @@ export class Graph {
     this.solid = true; // true = 3D, false = plano
     this.depth = 1; // 1 = perspectiva completa, 0 = plano (se anima entre ambos)
     this.auto = false;
-    this.zone = null;
+    this.curved = false; // líneas en curva, en la vista de coincidencias
+    this.bend = 0;
     this.selected = null;
     this.hover = null;
     this.frames = 0;
@@ -86,7 +87,7 @@ export class Graph {
     this.nodes = new Map(
       nodes.map((n) => {
         const o = old.get(n.id);
-        return [n.id, { x: 0, y: 0, z: 0, a: 0, tx: 0, ty: 0, tz: 0, ta: 1, ...(o && { x: o.x, y: o.y, z: o.z, a: o.a, tx: o.tx, ty: o.ty, tz: o.tz, ta: o.ta, shown: o.shown, ink: o.ink }), ...n }];
+        return [n.id, { x: 0, y: 0, z: 0, a: 0, tx: 0, ty: 0, tz: 0, ta: 1, side: 0, lean: 0, ...(o && { x: o.x, y: o.y, z: o.z, a: o.a, tx: o.tx, ty: o.ty, tz: o.tz, ta: o.ta, side: o.side, lean: o.lean, shown: o.shown, ink: o.ink }), ...n }];
       }),
     );
     this.links = links.filter((l) => this.nodes.has(l.a) && this.nodes.has(l.b));
@@ -97,8 +98,8 @@ export class Graph {
     this.links = links.filter((l) => this.nodes.has(l.a) && this.nodes.has(l.b));
   }
 
-  /** Mueve los nodos a `pos` y fija su opacidad con `look(node)` → { a, label, ring }. */
-  arrange(pos, { solid, zone = null, look }) {
+  /** Mueve los nodos a `pos` y fija su opacidad con `look(node)` → { a, label, side, text }. side: nombre a la izquierda (-1), debajo (0) o a la derecha (1). */
+  arrange(pos, { solid, curved = false, look }) {
     for (const n of this.nodes.values()) {
       const p = pos.get(n.id);
       if (p) {
@@ -111,9 +112,12 @@ export class Graph {
       n.showLabel = l.label;
       n.hollow = !!l.hollow;
       n.hub = !!l.hub;
+      n.side = l.side || 0;
+      n.text = l.text;
+      if (n.kind === 'head') n.lean = n.side;
     }
     this.solid = solid;
-    this.zone = zone;
+    this.curved = curved;
     // La primera vez aparece ya colocado: así se ve antes.
     if (this.reduced || !this.placed) this.#settle();
     this.placed = this.nodes.size > 1;
@@ -149,7 +153,8 @@ export class Graph {
   #cy = () => this.inset.t + (this.h - this.inset.t - this.inset.b) / 2;
 
   #settle() {
-    for (const n of this.nodes.values()) Object.assign(n, { x: n.tx, y: n.ty, z: n.tz, a: n.ta });
+    for (const n of this.nodes.values()) Object.assign(n, { x: n.tx, y: n.ty, z: n.tz, a: n.ta, lean: n.side });
+    this.bend = this.curved ? 1 : 0;
     this.depth = this.solid ? 1 : 0;
   }
 
@@ -245,19 +250,26 @@ export class Graph {
       const dy = n.ty - n.y;
       const dz = n.tz - n.z;
       const da = n.ta - n.a;
-      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 0.3 || Math.abs(da) > 0.01) {
+      const dl = n.side - n.lean;
+      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 0.3 || Math.abs(da) > 0.01 || Math.abs(dl) > 0.01) {
         moving = true;
         n.x += dx * k;
         n.y += dy * k;
         n.z += dz * k;
         n.a += da * k;
-      } else Object.assign(n, { x: n.tx, y: n.ty, z: n.tz, a: n.ta });
+        n.lean += dl * k;
+      } else Object.assign(n, { x: n.tx, y: n.ty, z: n.tz, a: n.ta, lean: n.side });
     }
     const dd = (this.solid ? 1 : 0) - this.depth;
     if (Math.abs(dd) > 0.004) {
       this.depth += dd * k;
       moving = true;
     } else this.depth = this.solid ? 1 : 0;
+    const db = (this.curved ? 1 : 0) - this.bend;
+    if (Math.abs(db) > 0.004) {
+      this.bend += db * k;
+      moving = true;
+    } else this.bend = this.curved ? 1 : 0;
     this.moving = moving;
 
     const start = performance.now();
@@ -287,28 +299,6 @@ export class Graph {
     else if (lastSky()) ctx.drawImage(lastSky(), 0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (this.zone) {
-      const { zoom } = this.cam;
-      const o = project({}, 0, 0, 0);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = `rgba(${theme.accentRgb}, 0.06)`;
-      ctx.strokeStyle = `rgba(${theme.accentRgb}, 0.5)`;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 5]);
-      ctx.beginPath();
-      ctx.ellipse(o.sx, o.sy, this.zone.rx * zoom, this.zone.ry * zoom, 0, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (this.zone.label) {
-        ctx.font = `500 12px ${FONT}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = theme.soft;
-        ctx.fillText(this.zone.label, o.sx, o.sy);
-      }
-    }
-
     for (const n of this.nodes.values()) project(n, n.x, n.y, n.z);
 
     const active = this.hover || this.selected;
@@ -325,28 +315,35 @@ export class Graph {
       const a = this.nodes.get(l.a);
       const b = this.nodes.get(l.b);
       const on = l.a === active || l.b === active;
-      let alpha = Math.min(a.a, b.a) * (l.kind === 'me' ? 0.22 : this.zone !== null || a.hub || b.hub ? 0.6 : 0.42) * Math.min(1.3, ((a.s + b.s) / 2) ** 2);
+      let alpha = Math.min(a.a, b.a) * (l.kind === 'me' ? 0.22 : l.gold ? 0.8 : this.curved ? 0.5 : 0.42) * Math.min(1.3, ((a.s + b.s) / 2) ** 2);
       alpha *= 0.45 + 0.35 * dpr; // la línea mide un píxel físico: cuanto más fino, más opaca
       if (active) alpha = on ? Math.max(alpha, 0.85 * Math.min(a.a, b.a)) : alpha * 0.45;
       let level = Math.min(20, Math.round(alpha * 20));
       if (level < 1) continue;
-      if (plain && !active && !this.zone) level = 8;
-      const key = level + (l.dashed ? 100 : 0);
+      if (plain && !active && !this.curved) level = 8;
+      const key = level + (l.dashed ? 100 : 0) + (l.gold ? 200 : 0);
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(a, b);
     }
-    ctx.strokeStyle = theme.line;
     // Un píxel físico exacto: el navegador tiene un camino rápido y cuesta varias veces menos que 1,5 o 2.
     // Se dibuja en píxeles físicos: con una escala como 0,82 el redondeo daría 1,0000001 y se perdería.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.lineWidth = 1;
     for (const [key, list] of buckets) {
       ctx.globalAlpha = (key % 100) / 20;
-      ctx.setLineDash(key >= 100 ? [4 * dpr, 4 * dpr] : []);
+      ctx.strokeStyle = key >= 200 ? theme.accent : theme.line;
+      ctx.setLineDash(key % 200 >= 100 ? [4 * dpr, 4 * dpr] : []);
       ctx.beginPath();
       for (let i = 0; i < list.length; i += 2) {
-        ctx.moveTo(list[i].sx * dpr, list[i].sy * dpr);
-        ctx.lineTo(list[i + 1].sx * dpr, list[i + 1].sy * dpr);
+        const [ax, ay, bx, by] = [list[i].sx * dpr, list[i].sy * dpr, list[i + 1].sx * dpr, list[i + 1].sy * dpr];
+        ctx.moveTo(ax, ay);
+        if (!this.bend) ctx.lineTo(bx, by);
+        else {
+          // Con bend = 0 los puntos de control caen en la recta: así la línea se curva poco a poco.
+          const px = (bx - ax) * 0.45;
+          const py = (by - ay) * 0.45 * (1 - this.bend);
+          ctx.bezierCurveTo(ax + px, ay + py, bx - px, by - py, bx, by);
+        }
       }
       ctx.stroke();
     }
@@ -356,6 +353,7 @@ export class Graph {
     const order = [...this.nodes.values()].filter((n) => n.a > 0.02).sort((a, b) => a.s - b.s);
     for (const n of order) {
       const r = (n.pr = (n.hub ? 7 : n.r) * 1.08 * n.s * Math.sqrt(this.cam.zoom));
+      if (n.kind === 'head') continue;
       const dim = active && n.id !== active && !near.has(n.id) ? 0.5 : 1;
       ctx.globalAlpha = Math.min(1, n.a * dim * Math.min(1, 0.45 + 0.55 * n.s));
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -375,7 +373,7 @@ export class Graph {
   }
 
   #labels(order, active, near, start) {
-    const rank = (n) => (n.id === active ? 4 : near.has(n.id) ? 3 : n.hub || n.kind === 'me' ? 2.5 : n.kind === 'project' ? 2 : 1);
+    const rank = (n) => (n.id === active ? 4 : near.has(n.id) ? 3 : n.hub || n.kind === 'me' || n.kind === 'head' ? 2.5 : n.kind === 'project' ? 2 : 1);
     const list = order
       .filter((n) => n.a > 0.3 && (n.showLabel || n.id === active || near.has(n.id)))
       .sort((a, b) => rank(b) - rank(a) || !!b.shown - !!a.shown || b.s - a.s); // a igualdad, sigue la que ya se veía
@@ -408,8 +406,11 @@ export class Graph {
       if (!labelIsFresh(label, dpr)) this.dirty = this.stale = true;
       if (!label) continue;
       const { image, width } = label;
-      const y = n.sy + n.pr + 5;
-      const b = [n.sx - width / 2 - 2, y - 1, n.sx + width / 2 + 2, y + size + 1];
+      // Debajo del punto o, en la vista de coincidencias, a un lado.
+      const lean = Math.abs(n.lean);
+      const x = n.sx + n.lean * (width / 2 + (n.hub ? 16 : 13));
+      const y = (n.sy + n.pr + 5) * (1 - lean) + (n.sy - size * 0.44) * lean;
+      const b = (n.area = [x - width / 2 - 2, y - 1, x + width / 2 + 2, y + size + 1]);
       // Si no cabe sin pisar a otra más importante, se va. Para volver necesita algo más de hueco: así no parpadea.
       const gap = n.shown === false ? 4 : 0;
       n.shown = n.id === active || !placed.some((p) => b[0] - gap < p[2] && b[2] + gap > p[0] && b[1] - gap < p[3] && b[3] + gap > p[1]);
@@ -422,7 +423,7 @@ export class Graph {
       const dim = active && n.id !== active && !near.has(n.id) ? 0.4 : 1;
       ctx.globalAlpha = n.ink * Math.min(1, n.a) * dim * Math.min(1, 0.35 + 0.65 * n.s);
       const k = dpr / label.dpr;
-      const [lx, ly] = [Math.round((n.sx - width / 2 - 3) * dpr), Math.round((y - 2) * dpr)];
+      const [lx, ly] = [Math.round((x - width / 2 - 3) * dpr), Math.round((y - 2) * dpr)];
       if (k === 1) ctx.drawImage(image, lx, ly);
       else ctx.drawImage(image, lx, ly, image.width * k, image.height * k);
     }
@@ -433,7 +434,10 @@ export class Graph {
     let best = null;
     let bd = Infinity;
     for (const n of this.nodes.values()) {
-      if (n.ta < 0.3 || n.sx === undefined) continue;
+      if (n.ta < 0.3 || n.sx === undefined || n.kind === 'head') continue;
+      const r = n.area;
+      // En la lista también se puede pulsar el nombre.
+      if (n.side && r && n.shown && px >= r[0] && px <= r[2] && py >= r[1] - 3 && py <= r[3] + 3) return n.id;
       const d = Math.hypot(n.sx - px, n.sy - py) - (n.pr || n.r);
       if (d < 12 && d < bd) {
         bd = d;

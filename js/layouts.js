@@ -155,7 +155,7 @@ export function layoutRadial(nodes, links, box, focus = 'me') {
 }
 
 /** Separa rectángulos (nodo + etiqueta) que se pisan, sin salirse de la caja. */
-function relax(items, box, w, h, blocked = null) {
+function relax(items, box, w, h) {
   for (let it = 0; it < 160; it++) {
     let moved = false;
     for (let i = 0; i < items.length; i++) {
@@ -164,8 +164,8 @@ function relax(items, box, w, h, blocked = null) {
         const b = items[j];
         const dx = b.x - a.x || 0.01;
         const dy = b.y - a.y || 0.01;
-        const ox = (a.w || w) / 2 + (b.w || w) / 2 - Math.abs(dx);
-        const oy = (a.h || h) / 2 + (b.h || h) / 2 - Math.abs(dy);
+        const ox = w / 2 + w / 2 - Math.abs(dx);
+        const oy = h / 2 + h / 2 - Math.abs(dy);
         if (ox <= 0 || oy <= 0) continue;
         moved = true;
         const wa = a.fixed ? 0 : b.fixed ? 1 : 0.5;
@@ -181,9 +181,8 @@ function relax(items, box, w, h, blocked = null) {
     }
     for (const p of items) {
       if (p.fixed) continue;
-      if (blocked) blocked(p);
-      const mx = Math.max(0, box.w / 2 - (p.w || w) / 2);
-      const my = Math.max(0, box.h / 2 - (p.h || h) / 2);
+      const mx = Math.max(0, box.w / 2 - w / 2);
+      const my = Math.max(0, box.h / 2 - h / 2);
       p.x = Math.max(-mx, Math.min(mx, p.x));
       p.y = Math.max(-my, Math.min(my, p.y));
     }
@@ -192,101 +191,75 @@ function relax(items, box, w, h, blocked = null) {
 }
 
 /**
- * Coincidencias: quien lo cumple todo, al centro; cada tecnología es un foco y los
- * parciales rodean al suyo (o quedan entre los suyos), siempre fuera de la zona central.
- * @returns {{pos: Map, zone: {x: number, y: number, rx: number, ry: number} | null}}
+ * Ramas: las tecnologías pedidas a la izquierda y los proyectos en lista a la derecha, primero los que lo cumplen todo.
+ * titles: { center, side(techs), some, more(n) }; labels: nombre de cada nodo, para reservar su ancho.
+ * Si no caben todos, los títulos se juntan y los últimos proyectos se resumen en una línea.
+ * @returns {{pos: Map, heads: {x: number, y: number, label: string, gold: boolean}[], size: {hub: number, row: number}}}
  */
-export function layoutMatch(result, wanted, box) {
+export function layoutMatch(result, wanted, box, titles, labels) {
+  const small = box.w < 520;
+  const [least, most, headH] = small ? [19, 34, 32] : [22, 32, 38];
+  const single = wanted.length === 1;
+  const ids = (list) => list.map((m) => m.project.id);
+  const center = { label: single ? '' : titles.center, gold: true, ids: ids(result.center) };
+  const full = [center, ...result.sides.map((s) => ({ label: titles.side(s.techs), ids: ids(s.items) }))];
+  const brief = [center, { label: titles.some, ids: result.sides.flatMap((s) => ids(s.items)) }].filter((g, i) => !i || g.ids.length);
+  const heads = (groups) => groups.filter((g) => g.label).length * headH;
+  const count = full.reduce((n, g) => n + g.ids.length, 0);
+
+  // Ancho: nombre de la tecnología, curva y nombre del proyecto, todo centrado.
+  const step = Math.min(small ? 130 : 200, (box.h * 0.8) / wanted.length);
+  const size = { hub: Math.round(Math.max(11, Math.min(small ? 16 : 21, step * 0.6))), row: small ? 14 : 15 };
+  const wide = (texts, px) => Math.max(0, ...texts.map((s) => s.length)) * px * 0.52 + 26;
+  const name = (id) => labels.get(id) || '';
+  const left = wide(wanted.map((id) => name(`t:${id}`)), size.hub);
+  const titleWidth = (groups) => wide(groups.map((g) => g.label), 13);
+
+  const fits = (groups) => heads(groups) + count * least <= box.h;
+  const groups = fits(full) && titleWidth(full) <= box.w - left - 50 ? full : brief;
+  let extra = 0;
+  if (!fits(groups)) {
+    let room = Math.max(1, Math.floor((box.h - heads(groups) - headH) / least));
+    extra = Math.max(0, count - room);
+    for (const g of groups) {
+      g.ids = g.ids.slice(0, room);
+      room -= g.ids.length;
+    }
+    groups.push({ label: titles.more(extra), ids: [] });
+  }
+  const shown = groups.filter((g) => g.ids.length || g.gold || (extra && g === groups.at(-1)));
+  const row = Math.max(least, Math.min(most, (box.h - heads(shown)) / Math.max(1, count - extra)));
+
+  const right = Math.max(wide(shown.flatMap((g) => g.ids).map(name), size.row), titleWidth(shown), small ? 0 : 150);
+  const gap = Math.max(36, Math.min(350, box.w - left - right));
+  const x = (left - right - gap) / 2;
+
   const pos = new Map();
-  const cell = box.w < 520 ? { w: 78, h: 36 } : { w: 104, h: 40 };
-  const items = [];
-  const put = (id, x, y, o = {}) => {
-    const p = { x, y, z: 0, ...cell, ...o };
-    pos.set(id, p);
-    items.push(p);
-    return p;
-  };
-  const n = wanted.length;
-  const portrait = box.w < box.h * 0.85;
-  const ring = (count, i, inner) => {
-    // Anillos concéntricos: 8, 14, 20…
-    let k = 0;
-    let cap = 8;
-    let left = i;
-    let remaining = count;
-    while (left >= cap) {
-      left -= cap;
-      remaining -= cap;
-      cap += 6;
-      k++;
+  const titled = [];
+  let y = -(heads(shown) + row * (count - extra)) / 2;
+  for (const g of shown) {
+    if (g.label) {
+      titled.push({ x: x + gap, y: y + headH - 13, label: g.label, gold: !!g.gold && g.ids.length > 0 });
+      y += headH;
     }
-    const a = (left / Math.min(cap, remaining)) * Math.PI * 2 + k * 0.3 - Math.PI / 2;
-    return { a, r: inner * (1 + k * 0.62) };
-  };
-
-  if (n === 1) {
-    put(`t:${wanted[0]}`, 0, 0, { fixed: true });
-    const all = [...result.center, ...result.sides.flatMap((s) => s.items)];
-    all.forEach((m, i) => {
-      const { a, r } = ring(all.length, i, 0.24);
-      put(m.project.id, Math.cos(a) * box.w * r, Math.sin(a) * box.h * r * 1.15);
-    });
-    relax(items, box, cell.w, cell.h);
-    return { pos, zone: null };
+    for (const id of g.ids) {
+      pos.set(id, { x: x + gap, y: y + row / 2, z: 0 });
+      y += row;
+    }
   }
 
-  // Zona central: rejilla compacta con los que lo cumplen todo.
-  const c = result.center.length;
-  const cols = Math.max(1, Math.min(portrait ? 2 : 3, Math.ceil(Math.sqrt(c / 1.6))));
-  const rows = Math.ceil(c / cols);
-  const zone = {
-    x: 0,
-    y: 0,
-    rx: Math.min(box.w * (portrait ? 0.4 : 0.22), (Math.max(cols, 1) * cell.w) / 2 + 34),
-    ry: Math.min(box.h * 0.34, (Math.max(rows, 1) * cell.h * 1.2) / 2 + 34),
-  };
-  result.center.forEach((m, i) => {
-    const row = Math.floor(i / cols);
-    const inRow = Math.min(cols, c - row * cols);
-    put(m.project.id, ((i % cols) - (inRow - 1) / 2) * cell.w, (row - (rows - 1) / 2) * cell.h * 1.2, { fixed: true });
-  });
-
-  const start = n === 2 ? (portrait ? -Math.PI / 2 : Math.PI) : -Math.PI / 2;
-  const far = n === 2 ? 0.33 : n < 5 ? 0.35 : 0.44;
-  const hub = new Map(
-    wanted.map((t, i) => {
-      const a = start + (i / n) * Math.PI * 2;
-      return [t, { a, x: Math.cos(a) * box.w * far, y: Math.sin(a) * box.h * far }];
-    }),
-  );
-  for (const [t, h] of hub) put(`t:${t}`, h.x, h.y, { fixed: true });
-
-  for (const side of result.sides) {
-    const hs = side.techs.map((t) => hub.get(t));
-    let x = hs.reduce((s, h) => s + h.x, 0) / hs.length;
-    let y = hs.reduce((s, h) => s + h.y, 0) / hs.length;
-    if (hs.length > 1 && Math.hypot(x / box.w, y / box.h) < 0.1) {
-      // Focos opuestos: su punto medio es el centro, así que se apartan en perpendicular.
-      const a = hs[0].a + Math.PI / 2;
-      x = Math.cos(a) * box.w * 0.27;
-      y = Math.sin(a) * box.h * 0.3;
+  // Cada tecnología, a la altura media de sus proyectos: así se cruzan menos curvas.
+  const sum = new Map(wanted.map((id) => [id, [0, 0]]));
+  for (const m of [...result.center, ...result.sides.flatMap((s) => s.items)]) {
+    const p = pos.get(m.project.id);
+    if (p) for (const id of [...m.exact, ...m.near.map((n) => n.want)]) {
+      const s = sum.get(id);
+      s[0] += p.y;
+      s[1]++;
     }
-    side.items.forEach((m, i) => {
-      const { a, r } = ring(side.items.length, i, hs.length === 1 ? 0.15 : 0.05);
-      put(m.project.id, x + Math.cos(a) * box.w * r * (portrait ? 1.6 : 0.8), y + Math.sin(a) * box.h * r * (portrait ? 0.8 : 1.5));
-    });
   }
-
-  relax(items, box, cell.w, cell.h, (p) => {
-    const rx = zone.rx + p.w / 2;
-    const ry = zone.ry + p.h / 2;
-    const d = Math.hypot(p.x / rx, p.y / ry);
-    if (d >= 1) return;
-    if (d < 1e-3) p.x = rx;
-    else {
-      p.x /= d;
-      p.y /= d;
-    }
-  });
-  return { pos, zone };
+  const mean = (id) => (sum.get(id)[1] ? sum.get(id)[0] / sum.get(id)[1] : Infinity);
+  [...wanted].sort((a, b) => (mean(a) === mean(b) ? 0 : mean(a) - mean(b)))
+    .forEach((id, i) => pos.set(`t:${id}`, { x, y: (i - (wanted.length - 1) / 2) * step, z: 0 }));
+  return { pos, heads: titled, size };
 }

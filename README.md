@@ -25,7 +25,7 @@ Al abrir la web se pinta ese índice y se hace una petición a GitHub con la lis
 
 GitHub cuenta como propias las librerías copiadas dentro de un repo. Por eso los lenguajes se calculan aquí, sin carpetas como `MLX42` o `node_modules`.
 
-Al filtrar, los proyectos que usan todas las tecnologías elegidas van al centro y los que solo usan algunas se colocan alrededor de la suya. Al comparar una oferta, una tecnología parecida (MariaDB si piden MySQL) cuenta la mitad que una exacta y se marca como similar. El texto de la oferta no sale del navegador. La búsqueda se basa en un catálogo, así que una tecnología que no esté en él no se reconoce.
+Al filtrar, las tecnologías elegidas quedan a la izquierda y los proyectos en una lista a la derecha, unidos por curvas. Primero van los que las usan todas, con las curvas en dorado, y después los que solo usan algunas, agrupados por cuáles. Al comparar una oferta, una tecnología parecida (MariaDB si piden MySQL) cuenta la mitad que una exacta y se marca como similar. El texto de la oferta no sale del navegador. La búsqueda se basa en un catálogo, así que una tecnología que no esté en él no se reconoce.
 
 ### La página
 
@@ -148,7 +148,7 @@ When the website opens, it draws that index and makes one request to GitHub for 
 
 GitHub counts libraries copied into a repo as the author's own code. That is why languages are calculated here, leaving out folders such as `MLX42` or `node_modules`.
 
-When filtering, projects that use every selected technology go to the centre, and those that use only some are placed around theirs. When comparing a job offer, a similar technology (MariaDB when MySQL is requested) counts half as much as an exact one and is marked as similar. The text of the offer never leaves the browser. The search relies on a catalogue, so a technology that is not in it will not be recognised.
+When filtering, the selected technologies are placed on the left and the projects in a list on the right, joined by curves. Projects that use all of them come first, with golden curves, followed by those that use only some, grouped by which ones. When comparing a job offer, a similar technology (MariaDB when MySQL is requested) counts half as much as an exact one and is marked as similar. The text of the offer never leaves the browser. The search relies on a catalogue, so a technology that is not in it will not be recognised.
 
 ### The page
 
