@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { panels } from './core/camera.js';
 import { byId, techName } from './core/catalog.js';
 import { arrange, related } from './core/match.js';
 import { withOverrides } from './core/overrides.js';
@@ -151,22 +152,30 @@ function layout() {
 // ---------- interfaz ----------
 
 function insets() {
-  const left = !$('left').hidden && !small.matches ? $('left').offsetWidth : 0;
-  const open = !$('right').hidden;
+  const size = panels(graph.w, graph.h);
+  const open = !!state.panel;
   graph.setInset({
-    l: left,
-    r: open && !small.matches ? $('right').offsetWidth : 0,
+    l: $('left').hidden ? 0 : size.left,
+    r: open ? size.right : 0,
     t: small.matches || !($('bar').hidden || $('bar').classList.contains('sr')) ? 52 : 0,
-    b: open && small.matches ? $('right').offsetHeight : 0,
+    b: open ? size.bottom : 0,
   });
   const free = graph.w - graph.inset.l - graph.inset.r;
   $('bar').style.left = small.matches ? '' : `${graph.inset.l + free / 2}px`;
   $('bar').style.maxWidth = small.matches ? '' : `${free - 24}px`;
 }
 
-function render() {
+/** Cambiar un texto por el mismo también obliga a recolocar: solo se escribe si es distinto. */
+const write = (node, text) => node.textContent !== text && (node.textContent = text);
+
+/**
+ * Con `soon` reparte el trabajo en tres fotogramas: la barra, el grafo y el panel de resultados.
+ * Todo a la vez se nota como un tirón en equipos lentos.
+ */
+let turn = 0;
+function render(soon = false) {
   document.documentElement.lang = lang;
-  for (const n of document.querySelectorAll('[data-t]')) n.textContent = t(n.dataset.t);
+  for (const n of document.querySelectorAll('[data-t]')) write(n, t(n.dataset.t));
   $('q').placeholder = t('search');
   $('q').setAttribute('aria-label', t('search'));
   $('graph').setAttribute('aria-label', t('graph'));
@@ -192,14 +201,30 @@ function render() {
   const [key, ...args] = state.status;
   // Que todo vaya bien no hace falta decirlo: solo se avisa si GitHub no responde.
   const quiet = state.projects.length && !['st_old', 'st_none'].includes(key);
-  $('status').textContent = [state.projects.length && t('status', state.projects.length), !quiet && t(key, ...args)].filter(Boolean).join(' ');
+  write($('status'), [state.projects.length && t('status', state.projects.length), !quiet && t(key, ...args)].filter(Boolean).join(' '));
 
   result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
   renderBar();
-  renderPanel();
   document.documentElement.dataset.ready = '';
-  insets();
-  layout();
+
+  const mine = ++turn; // si llega otro cambio, lo que falte de este ya no se hace
+  const later = (step) => requestAnimationFrame(() => setTimeout(() => mine === turn && step()));
+  const place = () => {
+    insets();
+    layout();
+  };
+  if (!soon || !graph.live) {
+    renderPanel();
+    return place();
+  }
+  graph.rest();
+  later(() => {
+    place();
+    later(() => {
+      renderPanel();
+      graph.rest();
+    });
+  });
 }
 
 function drawCats() {
@@ -305,7 +330,7 @@ function setWanted(ids, mode = 'filter', { push = true } = {}) {
     const hash = state.wanted.length ? `#tech=${state.wanted.join(',')}${state.mode === 'offer' ? '&offer' : ''}` : '';
     history.replaceState(null, '', hash || location.pathname + location.search);
   }
-  render();
+  render(true);
 }
 
 function setView(v) {

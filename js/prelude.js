@@ -1,7 +1,7 @@
 // Primer dibujo de la web publicada: el grafo en SVG, con las posiciones ya calculadas.
 // Va al principio de la página y pesa muy poco: se ve antes de que lleguen el resto del código y el lienzo,
 // que después lo sustituye en el mismo sitio. build-site.mjs rellena FIRST. En local no se usa.
-import { START, freeBox, projector } from './core/camera.js';
+import { START, freeBox, panels, projector } from './core/camera.js';
 import { haloStops } from './core/halo.js';
 import { NIGHT, stars } from './core/stars.js';
 import { layout3d } from './layouts.js';
@@ -14,9 +14,8 @@ globalThis.__positions = nodes.map((n) => n.slice(3, 6));
 if (!location.hash) {
   const w = innerWidth;
   const h = innerHeight;
-  const small = w <= 860;
-  // El panel izquierdo aún no existe: estos son sus anchos en style.css.
-  const inset = { l: small ? 0 : w > 1100 ? 318 : 296, r: 0, t: small ? 52 : 0, b: 0 };
+  const { left } = panels(w, h);
+  const inset = { l: left, r: 0, t: left ? 0 : 52, b: 0 };
   const project = projector(w, h, inset, START, 1);
   const at = [...layout3d(new Map(nodes.map((n, i) => [i, n.slice(3, 6)])), freeBox(w, h, inset)).values()].map((p) => project({}, p.x, p.y, p.z));
 

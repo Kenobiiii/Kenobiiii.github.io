@@ -60,7 +60,7 @@ El lienzo se crea con `willReadFrequently`, que pide al navegador dibujar en mem
 
 **Grafo dirigido por fuerzas.** Los nodos se repelen y los enlaces tiran como muelles. Tras 260 pasos con movimientos cada vez más pequeños, los proyectos que comparten tecnologías quedan cerca. Las posiciones se guardan en `Float64Array` para no crear objetos en cada paso.
 
-**Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar etiquetas nuevas y el resto queda para los siguientes. Los halos se preparan entre un fotograma y otro, y mientras tanto se usa el de tamaño más parecido. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2.
+**Presupuesto por fotograma.** Preparar etiquetas y halos cuesta más que copiarlos. En cada fotograma se dedican como mucho unos milisegundos a preparar etiquetas nuevas y el resto queda para los siguientes. Los halos se preparan entre un fotograma y otro, y mientras tanto se usa el de tamaño más parecido. Al pulsar un filtro, la barra, el grafo y el panel de resultados se actualizan en fotogramas distintos. Las líneas miden un píxel físico exacto, que en la CPU cuesta varias veces menos que un grosor de 1,5 o 2.
 
 **Niveles de detalle.** El grafo mide lo que tarda cada fotograma. Si un equipo va justo, baja la resolución y, en los más lentos, quita etiquetas mientras se mueve y las completa al parar. Cuando vuelve a sobrar tiempo, recupera la nitidez.
 
@@ -183,7 +183,7 @@ The canvas is created with `willReadFrequently`, which asks the browser to draw 
 
 **Force-directed graph.** Nodes repel each other and links pull like springs. After 260 steps with smaller and smaller movements, projects that share technologies end up close together. Positions are kept in a `Float64Array` so no objects are created on each step.
 
-**Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new labels and leaves the rest for the following frames. Halos are prepared between frames, and the closest size available is used in the meantime. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2.
+**Frame budget.** Preparing labels and halos costs more than copying them. Each frame spends at most a few milliseconds preparing new labels and leaves the rest for the following frames. Halos are prepared between frames, and the closest size available is used in the meantime. When a filter is clicked, the sidebar, the graph and the results panel are updated in separate frames. Lines are exactly one physical pixel wide, which costs the CPU several times less than a width of 1.5 or 2.
 
 **Levels of detail.** The graph measures how long each frame takes. If a device struggles, it lowers the resolution and, on the slowest ones, hides labels while moving and completes them when it stops. When there is time to spare again, it gets its sharpness back.
 

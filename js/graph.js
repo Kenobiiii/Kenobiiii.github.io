@@ -144,6 +144,16 @@ export class Graph {
     this.touch();
   }
 
+  /** Ya se ve el grafo: ni está arrancando ni tapado por el primer dibujo. */
+  get live() {
+    return !this.cover && this.frames > 0;
+  }
+
+  /** Cede el siguiente fotograma a los paneles: recolocarlos y dibujar a la vez no cabe en 20 ms. */
+  rest() {
+    this.resting = this.live;
+  }
+
   touch() {
     this.dirty = true;
     this.#wake();
@@ -228,6 +238,10 @@ export class Graph {
 
   #frame(t) {
     this.raf = 0;
+    if (this.resting) {
+      this.resting = false;
+      return this.#wake();
+    }
     // El primer dibujo espera al fondo; mientras tanto se ve el de prelude.js.
     if (!skyFor(this.w, this.h, this.dpr)) {
       this.#prepare();

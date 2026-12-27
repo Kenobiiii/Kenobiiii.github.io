@@ -33,7 +33,7 @@ h2:focus { outline: none; }
 svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* Paneles pegados al borde: se separa con espacio y líneas finas, no con cajas. */
-.panel { position: fixed; top: 0; bottom: 0; display: flex; flex-direction: column; background: var(--panel); }
+.panel { position: fixed; top: 0; bottom: 0; display: flex; flex-direction: column; background: var(--panel); contain: layout paint style; }
 #left { left: 0; width: 318px; padding: 22px 24px 16px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #right { right: 0; width: 340px; border-left: 1px solid var(--line); }
 .panel > header { display: flex; align-items: center; gap: 2px; flex: none; min-height: 56px; padding: 8px 12px 8px 20px; }

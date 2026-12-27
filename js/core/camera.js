@@ -2,6 +2,9 @@
 const FOCAL = 2.6; // distancia de la cámara, en radios de la escena
 export const START = { yaw: 0.4, pitch: 0.18, zoom: 1, x: 0, y: 0 };
 
+/** Medidas de los paneles, las mismas que en style.css. Preguntárselas al navegador le obligaría a recolocar la página. */
+export const panels = (w, h) => (w > 860 ? { left: w > 1100 ? 318 : 296, right: w > 1100 ? 340 : 310, bottom: 0 } : { left: 0, right: 0, bottom: Math.round(h * 0.44) });
+
 /** Zona que no tapan los paneles. */
 export function freeBox(w, h, inset) {
   const m = w < 720 ? 14 : 36;
