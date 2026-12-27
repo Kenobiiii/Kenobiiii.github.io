@@ -25,8 +25,8 @@ async function listRepos() {
   return repos.filter((r) => isVisible(r, config));
 }
 
-async function read(repo, path) {
-  const res = await fetch(rawUrl(repo, path));
+async function read(repo, path, sha) {
+  const res = await fetch(rawUrl(repo, path, sha));
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${res.status} ${path}`);
   return res.text();
@@ -36,11 +36,11 @@ const repos = await listRepos();
 const projects = await Promise.all(
   repos.map(async (repo) => {
     // 409 = repo vacío. Cualquier otro error para la Action: mejor el índice de ayer que uno a medias.
-    const tree = await api(treeUrl(repo)).then(blobs, (e) => {
-      if (e.status === 409) return [];
+    const json = await api(treeUrl(repo)).catch((e) => {
+      if (e.status === 409) return {};
       throw e;
     });
-    return analyse(repo, { tree, read: (p) => read(repo, p) });
+    return analyse(repo, { tree: blobs(json), read: (p) => read(repo, p, json.sha) });
   }),
 );
 projects.sort((a, b) => b.pushed.localeCompare(a.pushed));

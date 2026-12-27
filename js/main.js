@@ -522,6 +522,18 @@ const index = await loadIndex().catch((e) => {
   console.warn('Sin índice publicado:', e);
   return null;
 });
+let checked = 0;
+let last = '';
+async function update() {
+  checked = Date.now();
+  const { refresh } = await import('./data.js');
+  const live = await refresh(index);
+  const text = JSON.stringify(live);
+  if (text === last) return;
+  last = text;
+  state.status = ['st_live'];
+  setProjects(live);
+}
 const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
 if (index && !location.hash) {
   // Primero el grafo; los paneles, justo después.
@@ -540,16 +552,19 @@ fromHash();
 try {
   // Primero se pinta; lo que sirve para actualizar se descarga después.
   await frame();
-  const { refresh } = await import('./data.js');
   loadOffer().catch(() => {}); // así el diálogo se abre al momento
-  const live = await refresh(index);
-  state.status = ['st_live'];
-  setProjects(live);
+  await update();
 } catch (e) {
   console.warn('GitHub no responde:', e);
   state.status = index ? ['st_old', date(index.generated)] : ['st_none'];
   render();
 }
+
+// Volver a una pestaña que se quedó abierta también cuenta como entrar.
+const AGAIN = 5 * 60_000;
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - checked > AGAIN) update().catch((e) => console.warn('GitHub no responde:', e));
+});
 
 // Solo en la web publicada: guarda una copia para que las siguientes visitas no esperen a la red.
 if (document.documentElement.dataset.version) navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

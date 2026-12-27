@@ -12,7 +12,8 @@ export function el(tag, props = {}, ...children) {
   return n;
 }
 
-export const describeProject = (p) => p.description?.[lang] || p.about || p.readme || '';
+/** Manda la descripción de GitHub; la de config.js es para los repos que no tienen. */
+export const describeProject = (p) => p.about || p.description?.[lang] || p.readme || '';
 const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : null);
 const section = (title, ...body) => el('section', {}, el('h3', { textContent: title }), ...body);
 

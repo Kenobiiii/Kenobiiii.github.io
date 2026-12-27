@@ -10,7 +10,7 @@ export const config = {
   extraRepos: [],
 
   // Correcciones por repo. Todo es opcional:
-  //   description: { es, en }   texto propio (si falta, se usa el de GitHub o el README)
+  //   description: { es, en }   texto para los repos sin descripción en GitHub (si falta, se usa el README)
   //   add: ['redis']            tecnologías que la detección no ve
   //   remove: ['shell']         tecnologías que no quieres mostrar
   //   aliases: ['IRC server']   cómo lo llama un CV (expresiones regulares; sustituyen al nombre del

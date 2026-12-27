@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { DETECT_VERSION } from './core/detect.js';
 import { analyse, basics, blobs, isVisible, rawUrl, treeUrl } from './core/project.js';
 
-const KEY = 'portfolio-cache-v1';
+const KEY = 'portfolio-cache-v2';
 const MAX_LIVE = 15; // repos que se analizan por visita: 1 petición cada uno, de las 60/hora gratuitas
 
 function readCache() {
@@ -24,7 +24,7 @@ function writeCache(projects) {
 }
 
 async function getJson(url) {
-  const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+  const res = await fetch(url, { cache: 'no-cache', headers: { Accept: 'application/vnd.github+json' } });
   if (!res.ok) throw Object.assign(new Error(`GitHub ${res.status}`), { status: res.status });
   return res.json();
 }
@@ -60,15 +60,21 @@ export async function refresh(index) {
       }
       if (budget-- > 0) {
         try {
-          const tree = await getJson(treeUrl(repo)).then(blobs, (e) => {
-            if (e.status === 409) return [];
+          const json = await getJson(treeUrl(repo)).catch((e) => {
+            if (e.status === 409) return {}; // repo vacío
             throw e;
           });
+          let failed = false;
           const read = async (path) => {
-            const r = await fetch(rawUrl(repo, path));
-            return r.ok ? r.text() : null;
+            const r = await fetch(rawUrl(repo, path, json.sha)).catch(() => null);
+            if (r?.ok) return r.text();
+            if (r?.status !== 404) failed = true;
+            return null;
           };
-          return (kept[repo.full_name] = await analyse(repo, { tree, read }));
+          const project = await analyse(repo, { tree: blobs(json), read });
+          // Un análisis a medias no se guarda: se repite en la próxima visita.
+          if (failed) throw new Error(`Faltan archivos de ${repo.name}`);
+          return (kept[repo.full_name] = project);
         } catch {
           // Sin cuota o sin red a medias: se usa lo último que se sepa.
         }

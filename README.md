@@ -85,7 +85,7 @@ En `config.js` se puede:
 
 - cambiar el usuario de GitHub
 - ocultar repos
-- escribir una descripción propia para un proyecto
+- escribir una descripción para los proyectos que no la tengan en GitHub
 - añadir o quitar tecnologías que no se han detectado bien
 - indicar con qué otros nombres puede aparecer un proyecto en un CV
 
@@ -105,7 +105,7 @@ flowchart LR
 
 Una vez al día y en cada push, GitHub Actions lee los archivos de cada repo y deduce sus tecnologías. Mira las dependencias, los Dockerfiles, las cabeceras de C y los imports de Python. El resultado se guarda en `data/projects.json`.
 
-Al abrir la web se dibuja esa lista y se pregunta a GitHub si hay algo nuevo. Los repos que han cambiado se analizan en el propio navegador, con el mismo código. Si GitHub no responde, se muestra la última lista y su fecha.
+Al abrir la web se dibuja esa lista y se pregunta a GitHub si hay algo nuevo. Los repos que han cambiado se analizan en el propio navegador, con el mismo código. Al volver a una pestaña abierta se pregunta otra vez, si han pasado más de cinco minutos. Si GitHub no responde, se muestra la última lista y su fecha.
 
 GitHub cuenta como propias las bibliotecas copiadas dentro de un repo. Por eso los lenguajes se calculan aquí, sin contar carpetas como `MLX42` o `node_modules`.
 
@@ -237,7 +237,7 @@ In `config.js` you can:
 
 - change the GitHub user
 - hide repos
-- write your own description for a project
+- write a description for projects that have none on GitHub
 - add or remove technologies that were not detected correctly
 - list the other names a project may have in a CV
 
@@ -257,7 +257,7 @@ flowchart LR
 
 Once a day and on every push, GitHub Actions reads the files of each repo and works out its technologies. It looks at dependencies, Dockerfiles, C headers and Python imports. The result is stored in `data/projects.json`.
 
-When the website opens, it draws that list and asks GitHub whether there is anything new. Repos that have changed are analysed in the browser itself, with the same code. If GitHub does not respond, the last list is shown with its date.
+When the website opens, it draws that list and asks GitHub whether there is anything new. Repos that have changed are analysed in the browser itself, with the same code. Returning to an open tab asks again, if more than five minutes have passed. If GitHub does not respond, the last list is shown with its date.
 
 GitHub counts libraries copied into a repo as the author's own code. That is why languages are calculated here, leaving out folders such as `MLX42` or `node_modules`.
 

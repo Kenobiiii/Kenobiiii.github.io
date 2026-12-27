@@ -32,6 +32,7 @@ export async function analyse(repo, { tree, read }) {
 }
 
 export const treeUrl = (repo) => `https://api.github.com/repos/${repo.full_name}/git/trees/${encodeURIComponent(repo.default_branch)}?recursive=1`;
-export const rawUrl = (repo, path) =>
-  `https://raw.githubusercontent.com/${repo.full_name}/${encodeURIComponent(repo.default_branch)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+/** `sha` es el commit del árbol: con el nombre de la rama, GitHub puede servir archivos de hace unos minutos. */
+export const rawUrl = (repo, path, sha) =>
+  `https://raw.githubusercontent.com/${repo.full_name}/${encodeURIComponent(sha || repo.default_branch)}/${path.split('/').map(encodeURIComponent).join('/')}`;
 export const blobs = (json) => (json.tree || []).filter((f) => f.type === 'blob').map((f) => ({ path: f.path, size: f.size }));
