@@ -54,7 +54,12 @@ const loadOffer = () =>
     offerDialog = null; // sin red: se vuelve a intentar en el siguiente clic
     throw e;
   }));
-const openOffer = () => loadOffer().then((o) => o.open());
+const openOffer = () =>
+  loadOffer().then((o) => {
+    graph.hold(true);
+    o.open();
+  });
+$('offer').addEventListener('close', () => graph.hold(false));
 
 // ---------- datos ----------
 

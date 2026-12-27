@@ -152,28 +152,37 @@ export function techName(id, lang = 'es') {
 }
 
 const edge = (src, flags) => new RegExp(`(?<![\\wáéíóúñ#.+-])(?:${src})(?![\\wáéíóúñ#]|\\+\\+)`, flags);
-const compile = () => catalog.map((t) => ({
-  id: t.id,
-  res: [
-    ...(t.alias || []).map((a) => edge(a, 'iu')),
-    ...(t.exact || []).map((a) => edge(a, 'u')),
-    ...(t.raw || []).map((a) => new RegExp(a, 'mu')),
-  ],
-}));
+const compile = (t) => [
+  ...(t.alias || []).map((a) => edge(a, 'iu')),
+  ...(t.exact || []).map((a) => edge(a, 'u')),
+  ...(t.raw || []).map((a) => new RegExp(a, 'mu')),
+];
 
-let compiled = null; // son cientos de expresiones: se preparan al analizar la primera oferta
+const compiled = new Map(); // son cientos de expresiones: cada una se prepara la primera vez que se usa
 
-/** Tecnologías mencionadas en un texto libre (una oferta), por orden de aparición. */
-export function findTechs(text) {
-  compiled ||= compile();
+/** Como findTechs, pero hace una pausa tras cada tecnología para poder repartir el trabajo. */
+export function* scanTechs(text) {
   const hits = [];
-  for (const { id, res } of compiled) {
+  for (const t of catalog) {
+    if (!compiled.has(t.id)) compiled.set(t.id, compile(t));
     let at = Infinity;
-    for (const re of res) {
+    for (const re of compiled.get(t.id)) {
       const m = re.exec(text);
       if (m) at = Math.min(at, m.index);
     }
-    if (at < Infinity) hits.push([at, id]);
+    if (at < Infinity) hits.push([at, t.id]);
+    yield;
   }
   return hits.sort((a, b) => a[0] - b[0]).map((h) => h[1]);
 }
+
+/** Hace todas las pausas seguidas. */
+export function finish(scan) {
+  for (;;) {
+    const { done, value } = scan.next();
+    if (done) return value;
+  }
+}
+
+/** Tecnologías mencionadas en un texto libre (una oferta), por orden de aparición. */
+export const findTechs = (text) => finish(scanTechs(text));

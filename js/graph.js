@@ -154,6 +154,12 @@ export class Graph {
     this.resting = this.live;
   }
 
+  /** Con un diálogo delante no hace falta girar: el equipo queda libre para lo que se hace en él. */
+  hold(on) {
+    this.held = on;
+    this.touch();
+  }
+
   touch() {
     this.dirty = true;
     this.#wake();
@@ -247,7 +253,7 @@ export class Graph {
       this.#prepare();
       if (!this.frames) return;
     }
-    const spinning = this.auto && !this.cover && this.solid && !this.pointers?.size;
+    const spinning = this.auto && !this.held && !this.cover && this.solid && !this.pointers?.size;
     // Girando solo, 30 fps bastan y gastan la mitad.
     if (spinning && !this.moving && !this.dirty && t - this.last < 30) return this.#wake();
     const dt = Math.min(0.05, (t - this.last) / 1000 || 0.016);
@@ -392,16 +398,16 @@ export class Graph {
       .filter((n) => n.a > 0.3 && (n.showLabel || n.id === active || near.has(n.id)))
       .sort((a, b) => rank(b) - rank(a) || !!b.shown - !!a.shown || b.s - a.s); // a igualdad, sigue la que ya se veía
     this.pending = { list, i: 0, placed: [], active, near };
-    clearTimeout(this.rest);
-    cancelAnimationFrame(this.restFrame);
+    clearTimeout(this.names);
+    cancelAnimationFrame(this.namesFrame);
     const { lite } = LEVELS[this.level];
     if (!lite) return this.#write(performance.now() + 4, list.length);
     // En equipos lentos, las que falten se añaden al parar, unas pocas por fotograma.
     this.#write(start + BUDGET - 3, lite === 1 ? list.findIndex((n) => rank(n) < 2) : active ? 1 : 0, true);
     const more = () => {
-      if (!this.#write(performance.now() + 7, list.length, true)) this.restFrame = requestAnimationFrame(more);
+      if (!this.#write(performance.now() + 7, list.length, true)) this.namesFrame = requestAnimationFrame(more);
     };
-    this.rest = setTimeout(() => (this.restFrame = requestAnimationFrame(more)), 140);
+    this.names = setTimeout(() => (this.namesFrame = requestAnimationFrame(more)), 140);
   }
 
   /** Escribe etiquetas hasta la número `end`. Con `strict` para al agotar el tiempo; devuelve si ha terminado. */
