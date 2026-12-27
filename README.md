@@ -31,7 +31,7 @@ Al filtrar, las tecnologías elegidas quedan a la izquierda y los proyectos en u
 
 La barra lateral es solo texto en dos columnas: a la izquierda las categorías y al lado las tecnologías de la que está abierta. Se pueden elegir varias tecnologías a la vez y lo elegido se marca en dorado. Arriba está la comparación con una oferta, que admite texto pegado, PDF o TXT. Abajo se cambia de vista (3D, radial, plano o lista), de idioma y se oculta la barra.
 
-Los resultados y la ficha de cada proyecto se abren en un panel a la derecha. En el móvil la barra se abre con un botón, el panel sale por abajo y la comparación con una oferta tiene su propio botón sobre el grafo.
+Los resultados y la ficha de cada proyecto se abren en un panel a la derecha. En el móvil la barra se abre con un botón y se cierra al tocar fuera o con «Ver proyectos», el panel sale por abajo y la comparación con una oferta tiene su propio botón sobre el grafo.
 
 La lista muestra los mismos proyectos en texto, para quien no pueda o no quiera usar el grafo. Con el teclado:
 
@@ -154,7 +154,7 @@ When filtering, the selected technologies are placed on the left and the project
 
 The sidebar is just text in two columns: categories on the left and, next to them, the technologies of the open one. Several technologies can be selected at once, and the selection is shown in gold. The job offer comparison is at the top and accepts pasted text, PDF or TXT. The controls at the bottom change the view (3D, radial, flat or list) and the language, and hide the sidebar.
 
-Results and project details open in a panel on the right. On mobile, the sidebar opens with a button, the panel comes up from the bottom and the job offer comparison has its own button over the graph.
+Results and project details open in a panel on the right. On mobile, the sidebar opens with a button and closes by tapping outside it or on "See projects", the panel comes up from the bottom and the job offer comparison has its own button over the graph.
 
 The list shows the same projects as text, for anyone who cannot or would rather not use the graph. Keyboard shortcuts:
 

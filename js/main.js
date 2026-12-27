@@ -204,6 +204,8 @@ function render(soon = false) {
   write($('status'), [state.projects.length && t('status', state.projects.length), !quiet && t(key, ...args)].filter(Boolean).join(' '));
 
   result = filtering ? arrange(state.projects, state.wanted, state.mode) : null;
+  $('see').hidden = !filtering;
+  if (filtering) write($('see'), t('see', result.center.length + result.sides.reduce((n, s) => n + s.items.length, 0)));
   renderBar();
   document.documentElement.dataset.ready = '';
 
@@ -420,6 +422,13 @@ $('auto').addEventListener('click', toggleAuto);
 $('fit').addEventListener('click', () => graph.fit());
 $('hide').addEventListener('click', () => toggleLeft(false));
 $('show').addEventListener('click', () => toggleLeft(true));
+$('see').addEventListener('click', () => toggleLeft(false));
+// En el móvil la barra tapa casi todo: tocar fuera la cierra, sin pulsar lo que haya debajo.
+addEventListener('pointerdown', (e) => {
+  if (!small.matches || $('left').hidden || $('left').contains(e.target)) return;
+  if (e.target === $('graph')) e.stopPropagation();
+  toggleLeft(false);
+}, true);
 for (const id of ['offer-open', 'offer-float']) $(id).addEventListener('click', openOffer);
 $('r-close').addEventListener('click', () => {
   closePanel();

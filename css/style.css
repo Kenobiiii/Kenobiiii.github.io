@@ -133,6 +133,7 @@ dialog footer .btn { flex: none; }
 /* Hasta tener sus textos no se enseñan: vacíos parecerían un fallo. */
 html:not([data-ready]) :is(#left > :not(h1), #offer-float) { visibility: hidden; }
 
+#see { display: none; }
 @media (max-width: 1100px) { #right { width: 310px; } #left { width: 296px; } }
 @media (max-width: 860px) {
   #left { width: min(330px, 100vw); z-index: 3; }
@@ -142,6 +143,7 @@ html:not([data-ready]) :is(#left > :not(h1), #offer-float) { visibility: hidden;
   #offer-float { position: fixed; top: 12px; right: 12px; display: block; height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--accent); font-size: 16px; }
   #left:not([hidden]) ~ #offer-float { display: none; }
   .cols button, .cols a { line-height: 34px; }
+  #see:not([hidden]) { display: block; position: sticky; bottom: -16px; margin: 12px -24px -16px; padding: 14px 24px 18px; border-top: 1px solid var(--line); background: var(--panel); color: var(--accent); font-size: 18px; text-align: left; }
   .card { padding-block: 13px; }
   .chip { min-height: 36px; }
   .icon { width: 40px; height: 40px; }
